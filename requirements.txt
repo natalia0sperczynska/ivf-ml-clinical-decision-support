@@ -1,18 +1,18 @@
 # data handling
-pandas==3.0.6
-numpy==2.5.4
+pandas>=2.2.0
+numpy>=1.26.0
 
 # data import/export
-pyreadr==0.5.7
-openpyxl==3.1.5
+pyreadr>=0.5.0
+openpyxl>=3.1.0
 
 # visualization and environment
-matplotlib==3.11.2
-jupyter==1.1.1
-ipykernel==7.4.0
-ipython==9.17.1
+matplotlib>=3.8.0
+jupyter>=1.0.0
+ipykernel>=6.29.0
+ipython>=8.20.0
 
 # CI/CD, testing, linting
-papermill==2.6.0
-pytest==9.2.0
-ruff==0.17.3
+papermill>=2.5.0
+pytest>=8.0.0
+ruff>=0.3.0
