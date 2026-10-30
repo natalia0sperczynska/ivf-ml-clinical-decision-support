@@ -1,20 +1,18 @@
 # data handling
-pandas>=2.0
-numpy>=1.24
+pandas==3.0.6
+numpy==2.5.4
 
-# read R .rda/.rds files
-pyreadr>=0.5.0
+# data import/export
+pyreadr==0.5.7
+openpyxl==3.1.5
 
-# excel writer for pandas
-openpyxl>=3.1
+# visualization and environment
+matplotlib==3.11.2
+jupyter==1.1.1
+ipykernel==7.4.0
+ipython==9.17.1
 
-# notebook environment
-jupyter>=1.0
-ipykernel>=6.0
-
-matplotlib~=3.11.2
-ipython~=9.17.1
-
-# linting and testing
-ruff~=0.17.3
-pytest~=9.2.0
+# CI/CD, testing, linting
+papermill==2.6.0
+pytest==9.2.0
+ruff==0.17.3
