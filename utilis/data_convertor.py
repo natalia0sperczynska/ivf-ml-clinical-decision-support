@@ -1,6 +1,5 @@
 import re
 from pathlib import Path
-from typing import Dict, Tuple
 
 import pandas as pd
 import pyreadr
@@ -30,12 +29,12 @@ def _ensure_unique(names):
     return result
 
 
-def read_r_file(r_path: str) -> Dict[str, pd.DataFrame]:
+def read_r_file(r_path: str) -> dict[str, pd.DataFrame]:
     """
     Reads an .rda or .rds file and returns a mapping of object_name -> DataFrame.
     Non-tabular objects are skipped; Series are converted to single-column DataFrames.
     """
-    result: Dict[str, pd.DataFrame] = {}
+    result: dict[str, pd.DataFrame] = {}
     read = pyreadr.read_r(r_path)
 
     items = list(read.items())
@@ -52,25 +51,28 @@ def read_r_file(r_path: str) -> Dict[str, pd.DataFrame]:
         else:
             # Try to coerce simple objects to DataFrame
             try:
-                df = pd.DataFrame(obj)
                 if df.empty:
                     continue
-            except Exception:
+            except (ValueError, KeyError, AttributeError):
                 continue
-        result[str(name) if name is not None else Path(r_path).stem] = df.reset_index(drop=True)
+        result[str(name) if name is not None else Path(r_path).stem] = df.reset_index(
+            drop=True
+        )
     return result
 
 
-def export_to_excel(dfs: Dict[str, pd.DataFrame], excel_path: str) -> None:
+def export_to_excel(dfs: dict[str, pd.DataFrame], excel_path: str) -> None:
     if not dfs:
         raise ValueError("No tabular objects to export to Excel.")
-    sheet_names = _ensure_unique([_sanitize_sheet_name(k) for k in dfs.keys()])
+    sheet_names = _ensure_unique([_sanitize_sheet_name(k) for k in dfs])
     with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
         for (name, df), sheet in zip(dfs.items(), sheet_names):
             df.to_excel(writer, index=False, sheet_name=sheet)
 
 
-def export_to_csvs(dfs: Dict[str, pd.DataFrame], out_dir: str, prefix: str = "") -> None:
+def export_to_csvs(
+    dfs: dict[str, pd.DataFrame], out_dir: str, prefix: str = ""
+) -> None:
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     for name, df in dfs.items():
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
@@ -78,7 +80,7 @@ def export_to_csvs(dfs: Dict[str, pd.DataFrame], out_dir: str, prefix: str = "")
         df.to_csv(str(Path(out_dir) / fname), index=False)
 
 
-def convert_r_to_excel(r_file_path: str, excel_file_path: str) -> Tuple[int, str]:
+def convert_r_to_excel(r_file_path: str, excel_file_path: str) -> tuple[int, str]:
     """Backwards-compatible simple converter: first table to a single-sheet Excel.
     Returns the number of sheets written and the output path.
     """
