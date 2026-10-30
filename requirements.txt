@@ -1,0 +1,16 @@
+# data handling
+pandas>=2.0
+numpy>=1.24
+
+# read R .rda/.rds files
+pyreadr>=0.5.0
+
+# excel writer for pandas
+openpyxl>=3.1
+
+# notebook environment
+jupyter>=1.0
+ipykernel>=6.0
+
+matplotlib~=3.11.2
+ipython~=9.17.1
