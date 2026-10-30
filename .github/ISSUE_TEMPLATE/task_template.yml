@@ -1,0 +1,88 @@
+name: "Kanban Task Template"
+description: "Template for creating a standardized task issue on the IVF Predictor Kanban board"
+title: "[TASK]: "
+labels: ["priority:p1-high"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please fill out the form below to automatically create a standardized task card on the Kanban board.
+
+  - type: dropdown
+    id: domain
+    attributes:
+      label: Domain / Component
+      description: Select the architectural component/domain for this task.
+      options:
+        - "data"
+        - "ml-core"
+        - "xai"
+        - "frontend"
+        - "devops"
+        - "management"
+        - "documentation"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Specify the execution priority within the current Milestone.
+      options:
+        - "priority:p0-critical"
+        - "priority:p1-high"
+        - "priority:p2-medium"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size & Estimate
+      description: Set the estimated size and time effort for the task.
+      options:
+        - "Size: S (2h - 24h)"
+        - "Size: M (24h - 72h)"
+        - "Size: L (72h - 96h)"
+    validations:
+      required: true
+
+  - type: input
+    id: blocked_by
+    attributes:
+      label: Blocked By / Dependencies
+      description: Enter the numbers of blocking GitHub issues (e.g., #3, #5), if any.
+      placeholder: "e.g., #3, #5 (or enter: None)"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Task Summary (Short description, max 100 chars)
+      description: A concise summary that appears directly on the board card.
+      placeholder: "e.g., Implement probability calibration (Platt scaling) for accurate risk scores"
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope_details
+    attributes:
+      label: Scope & Technical Steps
+      description: Describe technical steps and implementation details.
+      placeholder: |
+        - Step 1: ...
+        - Step 2: ...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: dod
+    attributes:
+      label: Definition of Done (DoD)
+      options:
+        - label: Code formatted and reviewed (Ruff / Code Review)
+        - label: Unit and integration tests pass successfully
+        - label: Dependencies updated in requirements.txt
+        - label: Correct Milestone and Domain label assigned on the board
