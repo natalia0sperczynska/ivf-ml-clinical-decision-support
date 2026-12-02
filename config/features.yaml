@@ -1,0 +1,111 @@
+# Expected semantic type of every column, organised as domain -> group -> feature.
+#
+# kind:   binary | count | ordinal | continuous | proportion | nominal
+# levels: documented levels of a nominal feature
+# note:   unit or short description
+# zero:   meaning of an exact 0
+#           missing - a 0 is not physiological, so it is a missing value coded as 0
+#           valid   - a 0 is a real observation (no children, no pelvic fluid, ...)
+#         omitted when the meaning of a 0 is unknown
+# range:  [low, high] clinically plausible values; omitted when the unit is
+#         unknown. A 0 in a feature with zero: missing is reported as a zero,
+#         not as a value below the range.
+
+target:
+  pregnancy outcome:
+    outcome: {kind: binary, note: pregnancy outcome}
+
+clinical:
+  demographics & history:
+    age_female: {kind: continuous, note: years, zero: missing, range: [18, 55]}
+    age_male: {kind: continuous, note: years, zero: missing, range: [18, 75]}
+    edu_high_level_female: {kind: binary}
+    BMI: {kind: continuous, note: kg/m2, zero: missing, range: [15, 50]}
+    # 0 is possible: male-factor infertility or a duration rounded down to 0.
+    infertility_years: {kind: continuous, note: years, zero: valid, range: [0, 30]}
+    is_regular_menstrual_cycle: {kind: binary}
+    times_miscarriage: {kind: count, zero: valid}
+    num_children: {kind: count, zero: valid}
+    egg_retrieval_cycle: {kind: count, zero: valid}
+    times_trans_cycle: {kind: count, zero: valid}
+    sterility_type_:
+      kind: nominal
+      levels: [primary_infertility, secondary_infertility]
+    sterility_cause_4type_:
+      kind: nominal
+      levels: [both, female, male, unknown]
+  stimulation protocol:
+    medical_plan_:
+      kind: nominal
+      levels: [antagonist, long, others]
+    preg_assis_program_:
+      kind: nominal
+      levels: [ICSI, IVF]
+    # 37.5 IU is the smallest marketed gonadotropin dose, 450 IU the usual
+    # maximum daily dose.
+    Gn_start: {kind: continuous, note: starting dose IU, zero: missing, range: [37.5, 450]}
+    Gn_days: {kind: count, note: days of stimulation, zero: missing, range: [5, 25]}
+    Gn_total: {kind: continuous, note: total dose IU, zero: missing}
+  ultrasound:
+    num_follicle_first_B_ultrasound: {kind: count, zero: valid}
+    num_follicle_first_Gn_day: {kind: count, zero: valid}
+    num_follicle_left: {kind: count, zero: valid}
+    num_follicle_right: {kind: count, zero: valid}
+    num_follicle_total: {kind: count, zero: valid}
+    # A 0 is possible in principle; the consistency rules in eda.yaml check it
+    # against the number of mature oocytes.
+    num_follicle_HCG: {kind: count, zero: valid}
+    LOV_length: {kind: continuous, note: "left ovary, mm", zero: missing, range: [5, 100]}
+    LOV_width: {kind: continuous, note: "left ovary, mm", zero: missing, range: [5, 100]}
+    ROV_length: {kind: continuous, note: "right ovary, mm", zero: missing, range: [5, 100]}
+    ROV_width: {kind: continuous, note: "right ovary, mm", zero: missing, range: [5, 100]}
+    # 0 means no free fluid in the pelvis.
+    pelvic_fluid: {kind: continuous, zero: valid}
+    thickness_intima: {kind: continuous, note: "endometrium, mm", zero: missing, range: [3, 25]}
+  # The season of the transfer is a property of the clinical calendar, not of
+  # the embryos, so it is kept in the clinical domain while the other transfer
+  # variables are embryological.
+  transfer timing:
+    quater_trans_:
+      kind: nominal
+      levels: [autumn, spring, summer, winter]
+
+hormonal:
+  basal:
+    FSH_basal: {kind: continuous, note: IU/L, zero: missing, range: [0.1, 100]}
+    LH_basal: {kind: continuous, note: IU/L, zero: missing, range: [0.01, 100]}
+    PRL_basal: {kind: continuous, zero: missing}
+    E2_basal: {kind: continuous, zero: missing}
+    T_basal: {kind: continuous, zero: missing}
+    P_basal: {kind: continuous, zero: missing}
+    AMH: {kind: continuous, note: ng/mL, zero: missing, range: [0.01, 30]}
+  HCG day:
+    E2_on_HCG_day: {kind: continuous, zero: missing}
+    LH_on_HCG_day: {kind: continuous, zero: missing}
+    P_on_HCG_day: {kind: continuous, zero: missing}
+    FSH_on_HCG_day: {kind: continuous, zero: missing}
+
+embryological:
+  oocytes & embryos:
+    num_embroy_mature: {kind: count, note: mature oocytes (MII), zero: valid}
+    num_fertility_normal: {kind: count, note: normally fertilised (2PN), zero: valid}
+    num_ovum_seg_normal: {kind: count, note: normally cleaved, zero: valid}
+    num_embryos_eligible: {kind: count, zero: valid}
+    num_embryos_good: {kind: count, zero: valid}
+    rate_fertility: {kind: proportion}
+    rate_ovum_segment: {kind: proportion}
+    rate_embryos_good: {kind: proportion}
+  transfer:
+    day_embryo_trans: {kind: ordinal, note: day of transfer}
+    num_embryo_trans: {kind: ordinal}
+    type_embryos_trans_:
+      kind: nominal
+      levels: [good, good_good, good_inferior, inferior, inferior_inferior]
+
+# Meaning and unit unknown, so neither zero nor range is specified.
+undocumented:
+  treatment measurements:
+    pre_treat_a: {kind: continuous}
+    pre_treat_b: {kind: continuous}
+    post_treat_a: {kind: continuous}
+    post_treat_b: {kind: continuous}

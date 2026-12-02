@@ -1,8 +1,12 @@
+"""Conversion of the raw R data files into Excel and CSV."""
+
 import re
 from pathlib import Path
 
 import pandas as pd
 import pyreadr
+
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 
 def _sanitize_sheet_name(name: str) -> str:
@@ -49,15 +53,9 @@ def read_r_file(r_path: str) -> dict[str, pd.DataFrame]:
         elif isinstance(obj, pd.Series):
             df = obj.to_frame(name=str(name))
         else:
-            # Try to coerce simple objects to DataFrame
-            try:
-                if df.empty:
-                    continue
-            except (ValueError, KeyError, AttributeError):
-                continue
-        result[str(name) if name is not None else Path(r_path).stem] = df.reset_index(
-            drop=True
-        )
+            continue
+        key = str(name) if name is not None else Path(r_path).stem
+        result[key] = df.reset_index(drop=True)
     return result
 
 
@@ -91,44 +89,41 @@ def convert_r_to_excel(r_file_path: str, excel_file_path: str) -> tuple[int, str
     return len(dfs), excel_file_path
 
 
-def prepare_data():
+def prepare_data(
+    data_dir: Path = DEFAULT_DATA_DIR,
+    prepared_dir: Path | None = None,
+    dataset_file: str = "Systhetic_data.rda",
+) -> Path | None:
+    """Convert the raw R dataset into an Excel workbook and CSV files.
+
+    Writes ``<prepared_dir>/<dataset stem>.xlsx`` and one CSV per table under
+    ``<prepared_dir>/csv/``.
+
+    Args:
+        data_dir: Directory with the raw R file.
+        prepared_dir: Output directory; defaults to ``<data_dir>/prepared``.
+        dataset_file: Name of the .rda/.rds file with the dataset.
+
+    Returns:
+        Path of the written workbook, or ``None`` when the input is missing or
+        contains no tables.
     """
-    Prepares data for analysis from provided R files:
-    - data/Systhetic_data.rda
-    - data/train_test_index_ls_Systhetic_data.rds
-
-    Exports:
-    - Excel files with multiple sheets under data/prepared/
-    - CSV files for each table under data/prepared/csv/
-    """
-    project_root = Path(__file__).resolve().parents[1]
-    data_dir = project_root / "data"
-    out_dir = data_dir / "prepared"
-    out_csv_dir = out_dir / "csv"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_csv_dir.mkdir(parents=True, exist_ok=True)
-
-    inputs = [
-        data_dir / "Synthetic_data.rda",
-        data_dir / "train_test_index_ls_Synthetic_data.rds",
-    ]
-
-    for r_path in inputs:
-        if not r_path.exists():
-            print(f"Warning: input file not found: {r_path}")
-            continue
-        print(f"Reading {r_path} ...")
-        dfs = read_r_file(str(r_path))
-        if not dfs:
-            print(f"No tabular objects found in {r_path}, skipping.")
-            continue
-        base = r_path.stem
-        excel_path = out_dir / f"{base}.xlsx"
-        print(f"Writing Excel: {excel_path}")
-        export_to_excel(dfs, str(excel_path))
-        print(f"Writing CSVs to {out_csv_dir}")
-        export_to_csvs(dfs, str(out_csv_dir), prefix=f"{base}__")
-        print(f"Done: {base} -> {len(dfs)} table(s)")
+    data_dir = Path(data_dir)
+    prepared_dir = Path(prepared_dir) if prepared_dir else data_dir / "prepared"
+    r_path = data_dir / dataset_file
+    if not r_path.exists():
+        print(f"Dataset file not found: {r_path}")
+        return None
+    dfs = read_r_file(str(r_path))
+    if not dfs:
+        print(f"No tabular objects found in {r_path}")
+        return None
+    prepared_dir.mkdir(parents=True, exist_ok=True)
+    excel_path = prepared_dir / f"{r_path.stem}.xlsx"
+    export_to_excel(dfs, str(excel_path))
+    export_to_csvs(dfs, str(prepared_dir / "csv"), prefix=f"{r_path.stem}__")
+    print(f"Dataset: {r_path.name} -> {excel_path} ({len(dfs)} table(s))")
+    return excel_path
 
 
 if __name__ == "__main__":

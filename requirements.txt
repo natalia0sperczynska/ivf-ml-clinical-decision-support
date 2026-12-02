@@ -1,13 +1,7 @@
-# data handling
-pandas>=2.2.0
-numpy>=1.26.0
+# project package and its runtime dependencies (see pyproject.toml)
+-e .
 
-# data import/export
-pyreadr>=0.5.0
-openpyxl>=3.1.0
-
-# visualization and environment
-matplotlib>=3.8.0
+# notebook environment
 jupyter>=1.0.0
 ipykernel>=6.29.0
 ipython>=8.20.0
