@@ -1,0 +1,35 @@
+# Exploratory data analysis settings.
+
+paths:
+  data_dir: data
+  prepared_dir: data/prepared
+  dataset_file: Systhetic_data.rda
+  feature_spec: config/features.yaml
+
+target:
+  column: outcome
+  # Values the target is allowed to take.
+  expected_values: [0, 1]
+  # Confidence level of the prevalence interval (Wilson score).
+  ci_level: 0.95
+
+feature_types:
+  # Maximum distance from an integer for a value to count as integer-valued.
+  integer_tolerance: 1.0e-9
+  # Expected kinds checked for exact zeros. The meaning of a zero in each
+  # feature (missing / valid / unknown) comes from features.yaml.
+  zero_check_kinds: [continuous, count]
+
+# Cross-column rules: each value is a pandas ``DataFrame.eval`` expression that
+# is True for a row that VIOLATES the rule. They catch zeros that are possible
+# on their own but contradict another column.
+consistency_rules:
+  Gn_start is 0 but a dose was given: Gn_start == 0 and Gn_total > 0
+  Gn_days is 0 but a dose was given: Gn_days == 0 and Gn_total > 0
+  no follicles on first scan but follicles later: num_follicle_first_B_ultrasound == 0 and num_follicle_total > 0
+  no follicles on first Gn day but follicles later: num_follicle_first_Gn_day == 0 and num_follicle_total > 0
+  no follicles on HCG day but mature oocytes: num_follicle_HCG == 0 and num_embroy_mature > 0
+  no mature oocytes but eligible embryos: num_embroy_mature == 0 and num_embryos_eligible > 0
+  ICSI with more 2PN than mature oocytes: preg_assis_program_ == 'ICSI' and num_fertility_normal > num_embroy_mature
+  more cleaved embryos than 2PN: num_ovum_seg_normal > num_fertility_normal
+  follicle total differs from left + right: num_follicle_total != num_follicle_left + num_follicle_right
