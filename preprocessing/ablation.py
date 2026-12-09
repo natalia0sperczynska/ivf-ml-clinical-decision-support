@@ -1,12 +1,8 @@
-"""Ablation of the preprocessing decisions in repeated cross-validation.
+"""Ablation of preprocessing decisions in repeated cross-validation.
 
-Every variant changes one decision of the baseline configuration: it drops
-cleaning rules, drops features, replaces features by their missing indicator,
-or turns off ``log1p``. All variants are scored on the same folds, so their
-differences to the baseline are paired. The folds share training rows, so the
-paired differences are tested with the corrected resampled t-test of Nadeau
-and Bengio (2003) rather than a plain t-test, which would be overconfident.
-
+Each variant changes one decision of the config. All variants use the same
+folds, so differences to the baseline are paired; they are tested with the
+corrected resampled t-test (Nadeau & Bengio 2003) because the folds overlap.
 Run it on the design rows only (:func:`preprocessing.design_rows`).
 """
 

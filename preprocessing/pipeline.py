@@ -1,8 +1,7 @@
-"""Fitted transformations: the sklearn preprocessor for linear and tree models.
+"""sklearn preprocessor for linear and tree models.
 
-Everything here learns from the data it is fitted on (medians, means, standard
-deviations), so it must be fitted on training rows only; inside a
-``Pipeline`` this happens in every cross-validation fold by itself.
+Learns medians, means and standard deviations, so fit it on training rows only
+(inside a ``Pipeline`` this happens per CV fold).
 """
 
 from __future__ import annotations
@@ -169,6 +168,13 @@ def build_preprocessor(
     with a missing indicator, and standardisation; binary features imputed with
     the most frequent value; nominal features one-hot encoded on their
     documented levels (unknown levels give all zeros).
+
+    The one-hot encoding keeps every level of a nominal feature with three or
+    more levels (only two-level features drop one). Together with an intercept
+    these columns are collinear. This is fine for a regularised model such as
+    sklearn's default ``LogisticRegression``; for an unpenalised fit
+    (``penalty=None``, statsmodels) or to read coefficients as odds ratios
+    against a reference level, use ``drop="first"`` instead.
 
     ``tree``: numeric and binary features pass through with their NaN, which
     tree models handle natively; nominal features become ``category`` with

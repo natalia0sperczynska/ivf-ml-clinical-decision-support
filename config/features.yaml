@@ -10,15 +10,8 @@
 # range:  [low, high] clinically plausible values; omitted when the unit is
 #         unknown. A 0 in a feature with zero: missing is reported as a zero,
 #         not as a value below the range.
-# timing: stage of the cycle at which the value becomes known
-#           pre_treatment | stimulation | laboratory | transfer
-#         A what-if analysis of a decision must not hold fixed the features
-#         of later stages: the decision acts on the outcome through them.
-# modifiable: whether a clinician can change the value (a treatment decision
-#         or, like BMI, a target of an intervention before treatment)
-#
-# Where the timing of an ultrasound measurement is not documented it is
-# assumed and marked "assumed" below.
+# timing: when the value is known: pre_treatment | stimulation | laboratory | transfer
+# modifiable: whether a clinician can change it
 
 target:
   pregnancy outcome:
@@ -60,15 +53,16 @@ clinical:
       timing: laboratory
       modifiable: true
     # 37.5 IU is the smallest marketed gonadotropin dose, 450 IU the usual
-    # maximum daily dose.
+    # maximum daily dose. Only the starting dose is a decision: stimulation
+    # ends when the follicles are mature, so its length and the total dose
+    # follow mostly from the ovarian response.
     Gn_start: {kind: continuous, note: starting dose IU, zero: missing, range: [37.5, 450], timing: stimulation, modifiable: true}
-    Gn_days: {kind: count, note: days of stimulation, zero: missing, range: [5, 25], timing: stimulation, modifiable: true}
-    Gn_total: {kind: continuous, note: total dose IU, zero: missing, timing: stimulation, modifiable: true}
+    Gn_days: {kind: count, note: days of stimulation, zero: missing, range: [5, 25], timing: stimulation, modifiable: false}
+    Gn_total: {kind: continuous, note: total dose IU, zero: missing, timing: stimulation, modifiable: false}
   ultrasound:
-    # Assumed: the first scan (antral follicles) and the ovary sizes are
-    # baseline measurements before stimulation; follicle counts left/right/
-    # total and pelvic fluid are taken during stimulation monitoring
-    # (num_follicle_total correlates 0.77 with mature oocytes).
+    # Timing not documented. Assumed: first scan and ovary sizes are baseline,
+    # the other follicle counts and pelvic fluid come from stimulation
+    # monitoring. A zero in one ovary is valid; in both, see preprocessing.yaml.
     num_follicle_first_B_ultrasound: {kind: count, zero: valid, timing: pre_treatment, modifiable: false}
     num_follicle_first_Gn_day: {kind: count, zero: valid, timing: stimulation, modifiable: false}
     num_follicle_left: {kind: count, zero: valid, timing: stimulation, modifiable: false}
@@ -86,8 +80,8 @@ clinical:
     thickness_intima: {kind: continuous, note: "endometrium, mm", zero: missing, range: [3, 25], timing: stimulation, modifiable: false}
   # The season of the transfer is a property of the clinical calendar, not of
   # the embryos, so it is kept in the clinical domain while the other transfer
-  # variables are embryological. It is not treated as modifiable: in a fresh
-  # cycle it follows from when the stimulation started.
+  # variables are embryological. Not modifiable: in a fresh cycle it follows
+  # from the start of stimulation.
   transfer timing:
     quater_trans_:
       kind: nominal

@@ -416,6 +416,9 @@ def test_features_known_before_follows_the_cycle():
 def test_feature_spec_timing_and_modifiable():
     assert FEATURE_SPEC["BMI"].modifiable is True
     assert FEATURE_SPEC["age_female"].modifiable is False
+    assert FEATURE_SPEC["Gn_start"].modifiable is True
+    assert FEATURE_SPEC["Gn_days"].modifiable is False
+    assert FEATURE_SPEC["Gn_total"].modifiable is False
     assert FEATURE_SPEC["medical_plan_"].timing == "stimulation"
     assert FEATURE_SPEC["num_embroy_mature"].timing == "laboratory"
     assert FEATURE_SPEC["pre_treat_a"].timing is None

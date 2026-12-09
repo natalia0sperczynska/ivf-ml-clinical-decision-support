@@ -1,9 +1,11 @@
 """Reference train/test splits from Wu et al. (2025).
 
-The splits are stored as an R list keyed by the training fraction (``"0.6"``,
-``"0.7"``, ``"0.8"``); each element holds 1-based ``train_index`` and
-``test_index`` vectors. They are read once, converted to 0-based row positions
-and validated, so the test rows of every split stay fixed.
+An R list keyed by the training fraction ("0.6", "0.7", "0.8"), each with
+1-based ``train_index`` and ``test_index``. Converted to 0-based positions.
+
+The indices refer to the row order of the R object. They are applied to the
+dataset loaded from the Excel file made by ``prepare_data``, which keeps that
+order; ``tests/test_preprocessing.py`` checks it when the data is available.
 """
 
 from __future__ import annotations

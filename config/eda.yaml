@@ -35,6 +35,7 @@ consistency_rules:
   follicle total differs from left + right: num_follicle_total != num_follicle_left + num_follicle_right
   # Every row ended in a transfer, so no earlier stage can have been zero. The
   # preprocessing (config/preprocessing.yaml) sets these zeros to NaN.
+  no follicles in either ovary despite a transfer: num_follicle_left == 0 and num_follicle_right == 0 and num_embryo_trans > 0
   no follicles on HCG day despite a transfer: num_follicle_HCG == 0 and num_embryo_trans > 0
   no mature oocytes despite a transfer: num_embroy_mature == 0 and num_embryo_trans > 0
   no 2PN embryos despite a transfer: num_fertility_normal == 0 and num_embryo_trans > 0

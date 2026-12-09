@@ -268,6 +268,9 @@ def test_default_cleaning_on_reference_dataset():
     assert counts["no good embryos but a good embryo transferred"] == 542
     assert counts["zero good-embryo rate but a good embryo transferred"] == 533
     assert counts["zero means missing: Gn_start"] == 247
+    assert counts["no follicles in either ovary despite a transfer (left)"] == 6
+    assert counts["no follicles in either ovary despite a transfer (right)"] == 6
+    assert counts["E2 on HCG day in another unit"] == 17
     assert out["Gn_start"].isna().sum() == 249
     assert np.all(out["n_good_trans"] + out["n_inferior_trans"] >= 1)
 
