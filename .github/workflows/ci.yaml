@@ -35,8 +35,10 @@ jobs:
 
       - name: Check Jupyter Notebook execution
         run: |
-          if [ -f notebooks/data_analysis.ipynb ]; then
-            papermill notebooks/data_analysis.ipynb output_test.ipynb --cwd notebooks
-          else
-            echo "Notebook file not found, skipping papermill check."
-          fi
+          for notebook in data_analysis preprocessing; do
+            if [ -f "notebooks/$notebook.ipynb" ]; then
+              papermill "notebooks/$notebook.ipynb" "output_$notebook.ipynb" --cwd notebooks
+            else
+              echo "notebooks/$notebook.ipynb not found, skipping papermill check."
+            fi
+          done

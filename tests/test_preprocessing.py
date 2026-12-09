@@ -9,6 +9,7 @@ from preprocessing import (
     load_preprocessing_config,
     read_reference_splits,
     split_summary,
+    splits_frame,
     splits_from_mapping,
 )
 
@@ -109,3 +110,17 @@ def test_reference_splits_file():
     }
     rows = design_rows(splits, cfg.ablation_split)
     assert rows.size == 3000
+
+
+def test_splits_frame_lists_every_row_once_per_split(nested_splits):
+    frame = splits_frame(splits_from_mapping(nested_splits))
+    assert list(frame.columns) == ["split", "part", "row"]
+    assert len(frame) == 12
+    per_split = frame.groupby("split")["row"].apply(sorted)
+    assert all(rows == list(range(6)) for rows in per_split)
+
+
+def test_load_preprocessing_config_resolves_processed_dir():
+    assert (
+        load_preprocessing_config().processed_dir == PROJECT_ROOT / "data" / "processed"
+    )

@@ -280,3 +280,12 @@ def test_log1p_features_are_non_negative_numeric_model_features():
     for name in cfg.log1p:
         assert name in spec, name
         assert spec[name].kind in {"continuous", "count"}, name
+
+
+def test_every_model_feature_has_timing_and_modifiable():
+    cfg = load_preprocessing_config()
+    spec = cleaned_feature_spec(FEATURE_SPEC, cfg, TARGET)
+    assert [name for name, f in spec.items() if f.timing is None] == []
+    assert [name for name, f in spec.items() if f.modifiable is None] == []
+    assert spec["n_good_trans"].timing == "transfer"
+    assert spec["n_good_trans"].modifiable is True

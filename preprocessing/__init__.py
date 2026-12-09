@@ -18,6 +18,7 @@ from preprocessing.split import (
     design_rows,
     read_reference_splits,
     split_summary,
+    splits_frame,
     splits_from_mapping,
 )
 
@@ -36,6 +37,7 @@ __all__ = [
     "load_preprocessing_config",
     "read_reference_splits",
     "split_summary",
+    "splits_frame",
     "splits_from_mapping",
     "zero_missing_rules",
 ]

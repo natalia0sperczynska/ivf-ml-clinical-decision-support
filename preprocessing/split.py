@@ -141,3 +141,13 @@ def split_summary(
                 }
             )
     return pd.DataFrame(rows).set_index(["split", "part"])
+
+
+def splits_frame(splits: Mapping[str, Split]) -> pd.DataFrame:
+    """All splits in long format: one row per split, part and 0-based row."""
+    frames = [
+        pd.DataFrame({"split": split.name, "part": part, "row": positions})
+        for split in splits.values()
+        for part, positions in (("train", split.train), ("test", split.test))
+    ]
+    return pd.concat(frames, ignore_index=True)

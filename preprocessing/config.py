@@ -61,6 +61,7 @@ class PreprocessingConfig:
 
     reference_splits: Path
     ablation_split: str
+    processed_dir: Path | None = None
     cleaning: CleaningConfig = field(default_factory=CleaningConfig)
     features: FeatureChanges = field(default_factory=FeatureChanges)
     log1p: tuple[str, ...] = ()
@@ -131,10 +132,18 @@ def load_preprocessing_config(path: Path | str | None = None) -> PreprocessingCo
     """
     root = find_project_root()
     raw = read_yaml(path or root / CONFIG_FILE)
-    splits = Path(raw["paths"]["reference_splits"])
+    paths = raw["paths"]
+
+    def resolve(value: str) -> Path:
+        path = Path(value)
+        return path if path.is_absolute() else root / path
+
     cleaning = raw.get("cleaning") or {}
     return PreprocessingConfig(
-        reference_splits=splits if splits.is_absolute() else root / splits,
+        reference_splits=resolve(paths["reference_splits"]),
+        processed_dir=resolve(paths["processed_dir"])
+        if paths.get("processed_dir")
+        else None,
         ablation_split=str(raw["split"]["ablation_split"]),
         cleaning=CleaningConfig(
             zero_missing_to_nan=bool(cleaning.get("zero_missing_to_nan", True)),

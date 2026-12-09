@@ -16,6 +16,7 @@ from eda import (
     default_feature_spec,
     duplicate_summary,
     exact_zeros,
+    features_known_before,
     infer_kind,
     load_config,
     load_dataset,
@@ -376,3 +377,44 @@ def test_default_distribution_settings():
     assert dist.correlation_method in {"pearson", "spearman", "kendall"}
     assert dist.skew_threshold > 0
     assert dist.min_unique_for_log >= 2
+
+
+def test_load_feature_spec_validates_timing_and_modifiable(tmp_path):
+    path = tmp_path / "features.yaml"
+    path.write_text("c:\n  g:\n    x: {kind: count, timing: later}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown timing"):
+        load_feature_spec(path)
+    path.write_text(
+        "c:\n  g:\n    x: {kind: count, modifiable: yes please}\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="modifiable"):
+        load_feature_spec(path)
+
+
+def test_features_known_before_follows_the_cycle():
+    spec = {
+        "age": FeatureSpec("clinical", "g", "continuous", timing="pre_treatment"),
+        "dose": FeatureSpec("clinical", "g", "continuous", timing="stimulation"),
+        "oocytes": FeatureSpec("embryological", "e", "count", timing="laboratory"),
+        "n_trans": FeatureSpec("embryological", "t", "count", timing="transfer"),
+    }
+    assert features_known_before(spec, "pre_treatment") == []
+    assert features_known_before(spec, "laboratory") == ["age", "dose"]
+    assert features_known_before(spec, "laboratory", inclusive=True) == [
+        "age",
+        "dose",
+        "oocytes",
+    ]
+    with pytest.raises(ValueError, match="unknown timing"):
+        features_known_before(spec, "later")
+    spec["unknown"] = FeatureSpec("undocumented", "u", "continuous")
+    with pytest.raises(ValueError, match="without a timing"):
+        features_known_before(spec, "transfer")
+
+
+def test_feature_spec_timing_and_modifiable():
+    assert FEATURE_SPEC["BMI"].modifiable is True
+    assert FEATURE_SPEC["age_female"].modifiable is False
+    assert FEATURE_SPEC["medical_plan_"].timing == "stimulation"
+    assert FEATURE_SPEC["num_embroy_mature"].timing == "laboratory"
+    assert FEATURE_SPEC["pre_treat_a"].timing is None

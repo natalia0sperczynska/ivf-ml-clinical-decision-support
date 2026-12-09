@@ -4,6 +4,10 @@ paths:
   # Reference train/test splits from Wu et al. (2025): an R list keyed by the
   # training fraction, each with 1-based ``train_index`` and ``test_index``.
   reference_splits: data/train_test_index_ls_Systhetic_data.rds
+  # Outputs of notebooks/preprocessing.ipynb: split indices (0-based) and the
+  # cleaning report. The cleaned data itself is not stored: clean() is
+  # deterministic and a CSV would lose the dtypes.
+  processed_dir: data/processed
 
 split:
   # Reference split whose training part is used for design decisions (ablation,
@@ -152,5 +156,5 @@ features:
   derived:
     embryological:
       transfer:
-        n_good_trans: {kind: count, zero: valid, note: good-quality embryos transferred}
-        n_inferior_trans: {kind: count, zero: valid, note: inferior-quality embryos transferred}
+        n_good_trans: {kind: count, zero: valid, note: good-quality embryos transferred, timing: transfer, modifiable: true}
+        n_inferior_trans: {kind: count, zero: valid, note: inferior-quality embryos transferred, timing: transfer, modifiable: true}
