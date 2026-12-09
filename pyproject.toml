@@ -15,10 +15,11 @@ dependencies = [
     "pyreadr>=0.5.0",
     "pyyaml>=6.0",
     "openpyxl>=3.1.0",
+    "rdata>=1.0",
 ]
 
 [tool.setuptools.packages.find]
-include = ["eda*", "utilis*"]
+include = ["eda*", "preprocessing*", "utilis*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
