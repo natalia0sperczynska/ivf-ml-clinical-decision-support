@@ -234,6 +234,8 @@ def _valid_raw_row():
     row |= {
         "Gn_start": [150.0],
         "Gn_days": [10],
+        "E2_basal": [40.0],
+        "E2_on_HCG_day": [2000.0],
         "day_embryo_trans": [2],
         "num_embryo_trans": [1],
         "type_embryos_trans_": ["good"],
@@ -268,3 +270,13 @@ def test_default_cleaning_on_reference_dataset():
     assert counts["zero means missing: Gn_start"] == 247
     assert out["Gn_start"].isna().sum() == 249
     assert np.all(out["n_good_trans"] + out["n_inferior_trans"] >= 1)
+
+
+def test_log1p_features_are_non_negative_numeric_model_features():
+    cfg = load_preprocessing_config()
+    spec = cleaned_feature_spec(FEATURE_SPEC, cfg, TARGET)
+    assert cfg.log1p
+    assert len(set(cfg.log1p)) == len(cfg.log1p)
+    for name in cfg.log1p:
+        assert name in spec, name
+        assert spec[name].kind in {"continuous", "count"}, name

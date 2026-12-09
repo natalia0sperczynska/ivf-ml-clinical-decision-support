@@ -80,7 +80,9 @@ hormonal:
     P_basal: {kind: continuous, zero: missing}
     AMH: {kind: continuous, note: ng/mL, zero: missing, range: [0.01, 30]}
   HCG day:
-    E2_on_HCG_day: {kind: continuous, zero: missing}
+    # The unit is inferred from the median of about 2000. Values below 100 sit
+    # apart from the bulk on a log scale and are likely recorded in another unit.
+    E2_on_HCG_day: {kind: continuous, note: "pg/mL (inferred)", zero: missing, range: [100, 10000]}
     LH_on_HCG_day: {kind: continuous, zero: missing}
     P_on_HCG_day: {kind: continuous, zero: missing}
     FSH_on_HCG_day: {kind: continuous, zero: missing}

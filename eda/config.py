@@ -58,6 +58,14 @@ class TargetConfig:
 
 
 @dataclass(frozen=True)
+class DistributionConfig:
+    skew_threshold: float = 1.0
+    min_unique_for_log: int = 10
+    correlation_threshold: float = 0.7
+    correlation_method: str = "spearman"
+
+
+@dataclass(frozen=True)
 class EdaConfig:
     """All EDA settings; see ``config/eda.yaml`` for the meaning of each value."""
 
@@ -66,6 +74,7 @@ class EdaConfig:
     integer_tolerance: float = 1e-9
     zero_check_kinds: tuple[str, ...] = ("continuous", "count")
     consistency_rules: dict[str, str] = field(default_factory=dict)
+    distributions: DistributionConfig = field(default_factory=DistributionConfig)
 
 
 def _resolve(path: str, root: Path) -> Path:
@@ -113,4 +122,5 @@ def load_config(path: Path | str | None = None) -> EdaConfig:
             feature_types.get("zero_check_kinds", ["continuous", "count"])
         ),
         consistency_rules=dict(raw.get("consistency_rules") or {}),
+        distributions=DistributionConfig(**(raw.get("distributions") or {})),
     )

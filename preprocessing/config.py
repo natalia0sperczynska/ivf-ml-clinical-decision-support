@@ -63,6 +63,7 @@ class PreprocessingConfig:
     ablation_split: str
     cleaning: CleaningConfig = field(default_factory=CleaningConfig)
     features: FeatureChanges = field(default_factory=FeatureChanges)
+    log1p: tuple[str, ...] = ()
 
 
 def _parse_rules(raw: list[dict]) -> tuple[CleaningRule, ...]:
@@ -142,4 +143,5 @@ def load_preprocessing_config(path: Path | str | None = None) -> PreprocessingCo
             transfer_type=_parse_transfer_type(cleaning.get("transfer_type")),
         ),
         features=_parse_features(raw.get("features") or {}),
+        log1p=tuple((raw.get("pipeline") or {}).get("log1p") or ()),
     )

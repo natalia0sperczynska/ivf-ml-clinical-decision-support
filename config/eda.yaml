@@ -44,3 +44,14 @@ consistency_rules:
   zero good-embryo rate but a good embryo transferred: rate_embryos_good == 0 and type_embryos_trans_ in ['good', 'good_good', 'good_inferior']
   # The transfer type determines the number of embryos transferred.
   transfer type disagrees with number of embryos: (num_embryo_trans == 1 and type_embryos_trans_ in ['good_good', 'good_inferior', 'inferior_inferior']) or (num_embryo_trans == 2 and type_embryos_trans_ in ['good', 'inferior'])
+
+# Distribution checks (section 3 of the notebook).
+distributions:
+  # log1p is proposed for a feature with absolute skewness above this value...
+  skew_threshold: 1.0
+  # ...and at least this many distinct values: a log does little for a count
+  # with a handful of values.
+  min_unique_for_log: 10
+  # Feature pairs with an absolute correlation at or above this are reported.
+  correlation_threshold: 0.7
+  correlation_method: spearman

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
@@ -32,6 +33,36 @@ DEFAULT_COLOR = "#2a78d6"
 def set_plot_style() -> None:
     """Apply the project chart style to matplotlib's global settings."""
     plt.rcParams.update(PLOT_STYLE)
+
+
+def plot_log_histogram(
+    series: pd.Series, bins_per_decade: int = 8, threshold: float | None = None
+) -> Figure:
+    """Histogram of the positive values of ``series`` on a log10 axis.
+
+    A log axis shows clusters of values recorded in another unit (a factor of
+    10, 100 or 1000 away from the bulk) that a linear axis squeezes into the
+    first bar.
+
+    Args:
+        series: Values to plot; zeros, negatives and NaN are left out.
+        bins_per_decade: Number of bins per power of ten.
+        threshold: Optional value to mark with a vertical line.
+    """
+    values = series[series > 0].dropna()
+    low, high = np.floor(np.log10(values.min())), np.ceil(np.log10(values.max()))
+    bins = np.logspace(low, high, int((high - low) * bins_per_decade) + 1)
+    fig, ax = plt.subplots(figsize=(6, 2.6))
+    ax.hist(values, bins=bins, color=DEFAULT_COLOR)
+    ax.set_xscale("log")
+    ax.set_yscale("symlog", linthresh=1)
+    if threshold is not None:
+        ax.axvline(threshold, color=CLASS_COLORS[1], linewidth=1.2)
+    ax.set_xlabel(f"{series.name} (log scale)")
+    ax.set_ylabel("rows")
+    ax.set_title(f"Distribution of {series.name}", loc="left")
+    fig.tight_layout()
+    return fig
 
 
 def plot_target_distribution(df: pd.DataFrame, target: str = "outcome") -> Figure:

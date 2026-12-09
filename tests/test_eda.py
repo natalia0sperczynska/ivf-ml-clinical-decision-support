@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import pytest
 from matplotlib.figure import Figure
@@ -11,15 +12,19 @@ from eda import (
     PROPORTION,
     FeatureSpec,
     cast_to_semantic_dtypes,
+    correlated_pairs,
     default_feature_spec,
+    duplicate_summary,
     exact_zeros,
     infer_kind,
     load_config,
     load_dataset,
     load_feature_spec,
+    plot_log_histogram,
     plot_target_distribution,
     range_violations,
     rule_violations,
+    skewness_table,
     target_summary,
     type_summary,
     verify_feature_types,
@@ -312,3 +317,62 @@ def test_import_does_not_read_feature_spec():
         "assert fs.default_feature_spec.cache_info().currsize == 0"
     )
     subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT)
+
+
+def test_duplicate_summary_counts_conflicting_labels():
+    df = pd.DataFrame({"a": [1, 1, 1, 2], "b": [0, 0, 0, 5], "outcome": [0, 0, 1, 1]})
+    summary = duplicate_summary(df, "outcome")
+    assert summary["n_duplicate_rows"] == 1
+    assert summary["n_duplicate_features"] == 2
+    assert summary["n_conflicting_groups"] == 1
+    clean_df = pd.DataFrame({"a": [1, 2], "outcome": [0, 1]})
+    assert duplicate_summary(clean_df, "outcome")["n_conflicting_groups"] == 0
+
+
+def test_skewness_table_proposes_log1p_only_where_it_helps():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame(
+        {
+            "lognormal": rng.lognormal(0, 1, 500),
+            "symmetric": rng.normal(10, 1, 500),
+            "few_values": rng.choice([0, 0, 0, 0, 1, 5], 500),
+            "negative": -rng.lognormal(0, 1, 500),
+        }
+    )
+    table = skewness_table(df, df.columns, threshold=1.0, min_unique=10)
+    assert table.loc["lognormal", "log1p_helps"]
+    assert not table.loc["symmetric", "log1p_helps"]
+    assert not table.loc["few_values", "log1p_helps"]
+    assert not table.loc["negative", "log1p_helps"]
+    assert np.isnan(table.loc["negative", "skew_log1p"])
+
+
+def test_correlated_pairs_reports_each_pair_once():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=200)
+    df = pd.DataFrame({"x": x, "y": 2 * x + 1, "z": -x, "noise": rng.normal(size=200)})
+    df.loc[:9, "y"] = np.nan
+    pairs = correlated_pairs(df, df.columns, threshold=0.9)
+    assert len(pairs) == 3
+    assert set(zip(pairs["feature_a"], pairs["feature_b"])) == {
+        ("x", "y"),
+        ("x", "z"),
+        ("y", "z"),
+    }
+    assert pairs.loc[pairs["feature_b"] == "y", "n_rows"].item() == 190
+    assert pairs["correlation"].abs().min() == pytest.approx(1.0)
+
+
+def test_plot_log_histogram_skips_non_positive_values():
+    series = pd.Series([0.0, -1.0, np.nan, 0.5, 2.0, 2000.0], name="E2")
+    fig = plot_log_histogram(series, threshold=100)
+    assert isinstance(fig, Figure)
+    assert fig.axes[0].get_xscale() == "log"
+    plt.close(fig)
+
+
+def test_default_distribution_settings():
+    dist = load_config().distributions
+    assert dist.correlation_method in {"pearson", "spearman", "kendall"}
+    assert dist.skew_threshold > 0
+    assert dist.min_unique_for_log >= 2

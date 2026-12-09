@@ -43,6 +43,18 @@ cleaning:
       when: Gn_days > 0 and Gn_days < 5
       action: to_nan
       column: Gn_days  # 52
+    # 17 values of 0.5-40.6 sit apart from the bulk (100 and above, median
+    # about 2000 pg/mL) on a log scale. They read as another unit, but ng/mL
+    # (x1000) and nmol/L (x272) both fit some of them, so they are not converted.
+    - name: E2 on HCG day in another unit
+      when: E2_on_HCG_day > 0 and E2_on_HCG_day < 100
+      action: to_nan
+      column: E2_on_HCG_day  # 17
+    # 25 values are exactly 1.0, likely a placeholder below the detection
+    # limit; too few to matter, so only reported.
+    - name: E2_basal at or below 1 pg/mL
+      when: E2_basal > 0 and E2_basal <= 1
+      action: flag  # 28
     - name: ICSI with more 2PN than mature oocytes
       when: preg_assis_program_ == 'ICSI' and num_fertility_normal > num_embroy_mature
       action: flag  # 11
@@ -99,6 +111,33 @@ cleaning:
       good_inferior: [1, 1]
       inferior: [0, 1]
       inferior_inferior: [0, 2]
+
+# Fitted transformations (plan, step 4).
+pipeline:
+  # log1p before scaling in linear models. Chosen by ``eda.skewness_table`` on
+  # the cleaned design rows (training part of the ablation split): absolute
+  # skewness above 1, at least 10 distinct values, and smaller absolute
+  # skewness after log1p. E2_basal is left out: log1p makes it more skewed.
+  log1p:
+    - AMH
+    - FSH_basal
+    - Gn_days
+    - Gn_start
+    - Gn_total
+    - LH_basal
+    - LH_on_HCG_day
+    - PRL_basal
+    - P_on_HCG_day
+    - T_basal
+    - egg_retrieval_cycle
+    - infertility_years
+    - num_embryos_eligible
+    - num_embryos_good
+    - num_follicle_first_B_ultrasound
+    - num_follicle_first_Gn_day
+    - num_follicle_left
+    - pelvic_fluid
+    - times_trans_cycle
 
 # Feature specification after cleaning (plan, step 2d). features.yaml describes
 # the raw data and is read by the EDA, so changes made by the cleaning live here.
