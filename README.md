@@ -1,18 +1,28 @@
 # ivf-ml-clinical-decision-support
-A predictive ML tool for reproductive medicine. The system isolates modifiable clinical factors (like BMI or transfer protocols) from non-modifiable ones (like age) to recommend the smallest possible interventions that yield the highest increase in pregnancy probability.
 
-## Setup
+A machine learning tool that predicts live birth after fresh embryo transfer,
+explains each prediction per patient, and reports whether its probabilities can
+be trusted.
 
-```bash
-pip install -r requirements.txt   # installs the project in editable mode plus dev tools
-pytest
-```
+It separates modifiable clinical factors (BMI, stimulation protocol, transfer
+strategy) from non-modifiable ones (age, ovarian reserve) and shows how the
+predicted probability responds to changes in the modifiable ones - as model
+sensitivity, not causal effect.
 
-The raw R files go in `data/` (not tracked). `notebooks/data_analysis.ipynb` converts them and runs the exploratory data analysis.
+## Relationship to prior work
 
-## Configuration
+This project builds on Wu S, Wang X, Liu Y, et al. (*J Transl Med*
+2025;23:1004) and their repository
+[Cinbo-Wang/ART_prediction](https://github.com/Cinbo-Wang/ART_prediction),
+which provide the synthetic dataset and a reference implementation in R.
 
-- `config/eda.yaml`: data paths, target column with its expected values, confidence level of the prevalence interval, tolerance of the integer check used in type inference, the feature kinds checked for zeros and the cross-column consistency rules.
-- `config/features.yaml`: expected type of every column, organised as domain (clinical, hormonal, embryological) -> group -> feature, with documented levels of nominal features, the meaning of an exact zero (`missing` / `valid` / unknown) and the clinically plausible range.
+We use their dataset and their published results as a benchmark. Our pipeline is
+written independently in Python. We extend their work with calibration
+assessment, decision curve analysis, validation-based threshold selection,
+per-patient SHAP explanations and an interactive interface.
 
-The project root is the first directory, starting from the working directory and going up, that contains `config/eda.yaml`; set `IVF_PROJECT_ROOT` to point elsewhere (e.g. after a non-editable install).
+## Data
+
+Synthetic cohort (synthpop-derived from real clinical records): 5,000 fresh
+embryo transfer cycles, 56 features, 34.4% live birth rate. Because the data is
+synthetic, results are a methods demonstration, not a clinical finding.
