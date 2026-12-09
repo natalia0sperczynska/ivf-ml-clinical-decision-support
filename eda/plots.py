@@ -65,6 +65,56 @@ def plot_log_histogram(
     return fig
 
 
+def plot_paired_differences(
+    report: pd.DataFrame, metric: str = "ROC-AUC", reference: str = "baseline"
+) -> Figure:
+    """Mean paired difference to a reference with its interval, one panel per family.
+
+    Args:
+        report: Indexed by ``(variant, family)`` with ``mean_diff``, ``ci_low``
+            and ``ci_high``; rows without a difference (the reference) are
+            left out.
+        metric: Name of the score, for the axis label.
+        reference: Name of the reference, for the axis label.
+    """
+    data = report.dropna(subset=["mean_diff"])
+    families = list(dict.fromkeys(data.index.get_level_values("family")))
+    variants = list(dict.fromkeys(data.index.get_level_values("variant")))
+    fig, axes = plt.subplots(
+        1,
+        len(families),
+        figsize=(4.2 * len(families), 0.5 * len(variants) + 1.2),
+        sharex=True,
+        sharey=True,
+        squeeze=False,
+    )
+    for ax, family in zip(axes[0], families):
+        rows = data.xs(family, level="family").reindex(variants)
+        y = np.arange(len(variants))
+        ax.axvline(0, color="#52514e", linewidth=1)
+        ax.errorbar(
+            rows["mean_diff"],
+            y,
+            xerr=[
+                rows["mean_diff"] - rows["ci_low"],
+                rows["ci_high"] - rows["mean_diff"],
+            ],
+            fmt="o",
+            color=DEFAULT_COLOR,
+            markersize=7,
+            elinewidth=2,
+            capsize=0,
+        )
+        ax.set_yticks(y, variants)
+        ax.grid(axis="y", visible=False)
+        ax.set_title(family, loc="left")
+        ax.set_xlabel(f"{metric} difference to {reference}")
+    # The y axis is shared, so inverting it once flips every panel.
+    axes[0][0].invert_yaxis()
+    fig.tight_layout()
+    return fig
+
+
 def plot_target_distribution(df: pd.DataFrame, target: str = "outcome") -> Figure:
     """Horizontal bar chart of target class counts and shares."""
     counts = df[target].value_counts().sort_index()

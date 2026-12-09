@@ -28,6 +28,7 @@ from eda.feature_types import (
 from eda.io import LoadedDataset, load_dataset, load_excel_sheets
 from eda.plots import (
     plot_log_histogram,
+    plot_paired_differences,
     plot_target_distribution,
     set_plot_style,
 )
@@ -60,6 +61,7 @@ __all__ = [
     "load_excel_sheets",
     "load_feature_spec",
     "plot_log_histogram",
+    "plot_paired_differences",
     "plot_target_distribution",
     "range_violations",
     "rule_violations",

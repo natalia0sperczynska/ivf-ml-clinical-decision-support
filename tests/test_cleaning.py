@@ -289,3 +289,16 @@ def test_every_model_feature_has_timing_and_modifiable():
     assert [name for name, f in spec.items() if f.modifiable is None] == []
     assert spec["n_good_trans"].timing == "transfer"
     assert spec["n_good_trans"].modifiable is True
+
+
+@pytest.mark.parametrize(
+    "ablation, message",
+    [
+        ("ablation:\n  variants:\n    - {name: baseline}\n", "not 'baseline'"),
+        ("ablation:\n  variants:\n    - {name: a}\n    - {name: a}\n", "unique"),
+        ("ablation:\n  variants:\n    - {name: a, families: [forest]}\n", "families"),
+    ],
+)
+def test_load_preprocessing_config_validates_ablation(tmp_path, ablation, message):
+    with pytest.raises(ValueError, match=message):
+        load_preprocessing_config(_write_config(tmp_path, ablation))

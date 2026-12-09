@@ -158,3 +158,38 @@ features:
       transfer:
         n_good_trans: {kind: count, zero: valid, note: good-quality embryos transferred, timing: transfer, modifiable: true}
         n_inferior_trans: {kind: count, zero: valid, note: inferior-quality embryos transferred, timing: transfer, modifiable: true}
+
+# Ablation of the decisions above (notebooks/ablation.ipynb), run on the
+# design rows only in repeated stratified cross-validation. Every variant
+# changes one decision of the baseline (this file as it stands).
+# Decision rule, fixed before the run: the configuration changes only if a
+# variant is significantly better in ROC-AUC, i.e. the 95% interval of its
+# paired difference to the baseline (corrected resampled t-test, Nadeau and
+# Bengio 2003) lies above 0. Otherwise the baseline stays.
+#
+# Result (5 x 5-fold CV on the 3000 design rows of split 0.6): no variant is
+# significantly better or worse in either family, in ROC-AUC or PR-AUC; all
+# mean differences in ROC-AUC lie within +-0.003. The baseline stays and the
+# decisions above are frozen for the final evaluation.
+ablation:
+  n_splits: 5
+  n_repeats: 5
+  random_state: 20261209
+  variants:
+    - name: follicles_dropped
+      description: drop the two follicle counts with over 50% missing values
+      drop_features: [num_follicle_first_B_ultrasound, num_follicle_first_Gn_day]
+    - name: follicles_indicator_only
+      description: keep only whether the two follicle counts are missing
+      indicator_only: [num_follicle_first_B_ultrasound, num_follicle_first_Gn_day]
+    - name: gn_days_kept
+      description: keep Gn_days of 1-4 instead of setting them to NaN
+      drop_rules: [stimulation shorter than 5 days despite a transfer]
+    - name: collinear_dropped
+      description: drop the near-duplicates of 2PN (cleaved embryos and their rate)
+      drop_features: [num_ovum_seg_normal, rate_ovum_segment]
+      families: [linear]
+    - name: no_log1p
+      description: no log1p before scaling (tree models are invariant to it)
+      log1p: false
+      families: [linear]

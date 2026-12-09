@@ -35,7 +35,7 @@ jobs:
 
       - name: Check Jupyter Notebook execution
         run: |
-          for notebook in data_analysis preprocessing; do
+          for notebook in data_analysis preprocessing ablation; do
             if [ -f "notebooks/$notebook.ipynb" ]; then
               papermill "notebooks/$notebook.ipynb" "output_$notebook.ipynb" --cwd notebooks
             else

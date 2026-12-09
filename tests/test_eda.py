@@ -22,6 +22,7 @@ from eda import (
     load_dataset,
     load_feature_spec,
     plot_log_histogram,
+    plot_paired_differences,
     plot_target_distribution,
     range_violations,
     rule_violations,
@@ -418,3 +419,22 @@ def test_feature_spec_timing_and_modifiable():
     assert FEATURE_SPEC["medical_plan_"].timing == "stimulation"
     assert FEATURE_SPEC["num_embroy_mature"].timing == "laboratory"
     assert FEATURE_SPEC["pre_treat_a"].timing is None
+
+
+def test_plot_paired_differences_draws_one_panel_per_family():
+    index = pd.MultiIndex.from_tuples(
+        [("base", "linear"), ("v", "linear"), ("base", "tree"), ("v", "tree")],
+        names=["variant", "family"],
+    )
+    report = pd.DataFrame(
+        {
+            "mean_diff": [np.nan, 0.01, np.nan, -0.02],
+            "ci_low": [np.nan, -0.01, np.nan, -0.05],
+            "ci_high": [np.nan, 0.03, np.nan, 0.01],
+        },
+        index=index,
+    )
+    fig = plot_paired_differences(report)
+    assert [ax.get_title(loc="left") for ax in fig.axes] == ["linear", "tree"]
+    assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["v"]
+    plt.close(fig)
