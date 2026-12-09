@@ -1,0 +1,13 @@
+# Preprocessing settings. See docs/preprocessing_plan.md for the reasoning.
+
+paths:
+  # Reference train/test splits from Wu et al. (2025): an R list keyed by the
+  # training fraction, each with 1-based ``train_index`` and ``test_index``.
+  reference_splits: data/train_test_index_ls_Systhetic_data.rds
+
+split:
+  # Reference split whose training part is used for design decisions (ablation,
+  # tuning). The training parts of the reference splits are nested
+  # (0.6 within 0.7 within 0.8), so the training part of 0.6 is disjoint from
+  # every test set and no decision is fitted to any of them.
+  ablation_split: "0.6"
