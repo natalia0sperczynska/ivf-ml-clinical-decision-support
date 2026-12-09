@@ -9,6 +9,7 @@ from preprocessing import (
     load_preprocessing_config,
     read_reference_splits,
     split_summary,
+    splits_frame,
     splits_from_mapping,
 )
 
@@ -109,3 +110,34 @@ def test_reference_splits_file():
     }
     rows = design_rows(splits, cfg.ablation_split)
     assert rows.size == 3000
+
+
+def test_splits_frame_lists_every_row_once_per_split(nested_splits):
+    frame = splits_frame(splits_from_mapping(nested_splits))
+    assert list(frame.columns) == ["split", "part", "row"]
+    assert len(frame) == 12
+    per_split = frame.groupby("split")["row"].apply(sorted)
+    assert all(rows == list(range(6)) for rows in per_split)
+
+
+def test_load_preprocessing_config_resolves_processed_dir():
+    assert (
+        load_preprocessing_config().processed_dir == PROJECT_ROOT / "data" / "processed"
+    )
+
+
+def test_excel_keeps_the_row_order_of_the_r_data():
+    import pyreadr
+
+    rda = PROJECT_ROOT / "data" / "Systhetic_data.rda"
+    xlsx = PROJECT_ROOT / "data" / "prepared" / "Systhetic_data.xlsx"
+    if not (rda.exists() and xlsx.exists()):
+        pytest.skip("dataset not available (data/ is not tracked)")
+    r_data = next(iter(pyreadr.read_r(rda).values())).reset_index(drop=True)
+    excel = pd.read_excel(xlsx)
+    assert list(excel.columns) == list(r_data.columns)
+    for col in r_data.columns:
+        if pd.api.types.is_numeric_dtype(r_data[col]):
+            np.testing.assert_allclose(excel[col], r_data[col], err_msg=col)
+        else:
+            assert (excel[col].astype(str) == r_data[col].astype(str)).all(), col

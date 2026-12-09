@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import pytest
 from matplotlib.figure import Figure
@@ -11,15 +12,21 @@ from eda import (
     PROPORTION,
     FeatureSpec,
     cast_to_semantic_dtypes,
+    correlated_pairs,
     default_feature_spec,
+    duplicate_summary,
     exact_zeros,
+    features_known_before,
     infer_kind,
     load_config,
     load_dataset,
     load_feature_spec,
+    plot_log_histogram,
+    plot_paired_differences,
     plot_target_distribution,
     range_violations,
     rule_violations,
+    skewness_table,
     target_summary,
     type_summary,
     verify_feature_types,
@@ -273,7 +280,7 @@ def test_default_rules_are_valid_against_spec_columns():
     assert rules
     df = pd.DataFrame(
         {col: [1] for col, f in FEATURE_SPEC.items() if f.kind != "nominal"}
-        | {"preg_assis_program_": ["ICSI"]}
+        | {"preg_assis_program_": ["ICSI"], "type_embryos_trans_": ["good"]}
     )
     assert len(rule_violations(df, rules)) == len(rules)
 
@@ -312,3 +319,125 @@ def test_import_does_not_read_feature_spec():
         "assert fs.default_feature_spec.cache_info().currsize == 0"
     )
     subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT)
+
+
+def test_duplicate_summary_counts_conflicting_labels():
+    df = pd.DataFrame({"a": [1, 1, 1, 2], "b": [0, 0, 0, 5], "outcome": [0, 0, 1, 1]})
+    summary = duplicate_summary(df, "outcome")
+    assert summary["n_duplicate_rows"] == 1
+    assert summary["n_duplicate_features"] == 2
+    assert summary["n_conflicting_groups"] == 1
+    clean_df = pd.DataFrame({"a": [1, 2], "outcome": [0, 1]})
+    assert duplicate_summary(clean_df, "outcome")["n_conflicting_groups"] == 0
+
+
+def test_skewness_table_proposes_log1p_only_where_it_helps():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame(
+        {
+            "lognormal": rng.lognormal(0, 1, 500),
+            "symmetric": rng.normal(10, 1, 500),
+            "few_values": rng.choice([0, 0, 0, 0, 1, 5], 500),
+            "negative": -rng.lognormal(0, 1, 500),
+        }
+    )
+    table = skewness_table(df, df.columns, threshold=1.0, min_unique=10)
+    assert table.loc["lognormal", "log1p_helps"]
+    assert not table.loc["symmetric", "log1p_helps"]
+    assert not table.loc["few_values", "log1p_helps"]
+    assert not table.loc["negative", "log1p_helps"]
+    assert np.isnan(table.loc["negative", "skew_log1p"])
+
+
+def test_correlated_pairs_reports_each_pair_once():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=200)
+    df = pd.DataFrame({"x": x, "y": 2 * x + 1, "z": -x, "noise": rng.normal(size=200)})
+    df.loc[:9, "y"] = np.nan
+    pairs = correlated_pairs(df, df.columns, threshold=0.9)
+    assert len(pairs) == 3
+    assert set(zip(pairs["feature_a"], pairs["feature_b"])) == {
+        ("x", "y"),
+        ("x", "z"),
+        ("y", "z"),
+    }
+    assert pairs.loc[pairs["feature_b"] == "y", "n_rows"].item() == 190
+    assert pairs["correlation"].abs().min() == pytest.approx(1.0)
+
+
+def test_plot_log_histogram_skips_non_positive_values():
+    series = pd.Series([0.0, -1.0, np.nan, 0.5, 2.0, 2000.0], name="E2")
+    fig = plot_log_histogram(series, threshold=100)
+    assert isinstance(fig, Figure)
+    assert fig.axes[0].get_xscale() == "log"
+    plt.close(fig)
+
+
+def test_default_distribution_settings():
+    dist = load_config().distributions
+    assert dist.correlation_method in {"pearson", "spearman", "kendall"}
+    assert dist.skew_threshold > 0
+    assert dist.min_unique_for_log >= 2
+
+
+def test_load_feature_spec_validates_timing_and_modifiable(tmp_path):
+    path = tmp_path / "features.yaml"
+    path.write_text("c:\n  g:\n    x: {kind: count, timing: later}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown timing"):
+        load_feature_spec(path)
+    path.write_text(
+        "c:\n  g:\n    x: {kind: count, modifiable: yes please}\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="modifiable"):
+        load_feature_spec(path)
+
+
+def test_features_known_before_follows_the_cycle():
+    spec = {
+        "age": FeatureSpec("clinical", "g", "continuous", timing="pre_treatment"),
+        "dose": FeatureSpec("clinical", "g", "continuous", timing="stimulation"),
+        "oocytes": FeatureSpec("embryological", "e", "count", timing="laboratory"),
+        "n_trans": FeatureSpec("embryological", "t", "count", timing="transfer"),
+    }
+    assert features_known_before(spec, "pre_treatment") == []
+    assert features_known_before(spec, "laboratory") == ["age", "dose"]
+    assert features_known_before(spec, "laboratory", inclusive=True) == [
+        "age",
+        "dose",
+        "oocytes",
+    ]
+    with pytest.raises(ValueError, match="unknown timing"):
+        features_known_before(spec, "later")
+    spec["unknown"] = FeatureSpec("undocumented", "u", "continuous")
+    with pytest.raises(ValueError, match="without a timing"):
+        features_known_before(spec, "transfer")
+
+
+def test_feature_spec_timing_and_modifiable():
+    assert FEATURE_SPEC["BMI"].modifiable is True
+    assert FEATURE_SPEC["age_female"].modifiable is False
+    assert FEATURE_SPEC["Gn_start"].modifiable is True
+    assert FEATURE_SPEC["Gn_days"].modifiable is False
+    assert FEATURE_SPEC["Gn_total"].modifiable is False
+    assert FEATURE_SPEC["medical_plan_"].timing == "stimulation"
+    assert FEATURE_SPEC["num_embroy_mature"].timing == "laboratory"
+    assert FEATURE_SPEC["pre_treat_a"].timing is None
+
+
+def test_plot_paired_differences_draws_one_panel_per_family():
+    index = pd.MultiIndex.from_tuples(
+        [("base", "linear"), ("v", "linear"), ("base", "tree"), ("v", "tree")],
+        names=["variant", "family"],
+    )
+    report = pd.DataFrame(
+        {
+            "mean_diff": [np.nan, 0.01, np.nan, -0.02],
+            "ci_low": [np.nan, -0.01, np.nan, -0.05],
+            "ci_high": [np.nan, 0.03, np.nan, 0.01],
+        },
+        index=index,
+    )
+    fig = plot_paired_differences(report)
+    assert [ax.get_title(loc="left") for ax in fig.axes] == ["linear", "tree"]
+    assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["v"]
+    plt.close(fig)

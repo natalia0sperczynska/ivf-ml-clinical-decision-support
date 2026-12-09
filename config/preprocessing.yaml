@@ -1,13 +1,187 @@
-# Preprocessing settings. See docs/preprocessing_plan.md for the reasoning.
+# Preprocessing settings.
 
 paths:
-  # Reference train/test splits from Wu et al. (2025): an R list keyed by the
-  # training fraction, each with 1-based ``train_index`` and ``test_index``.
+  # Train/test splits from Wu et al. (2025): R list keyed by training fraction,
+  # each with 1-based train_index and test_index.
   reference_splits: data/train_test_index_ls_Systhetic_data.rds
+  # Written by notebooks/preprocessing.ipynb: 0-based split indices and the
+  # cleaning report. Cleaned data is not saved (CSV would lose the dtypes).
+  processed_dir: data/processed
 
 split:
-  # Reference split whose training part is used for design decisions (ablation,
-  # tuning). The training parts of the reference splits are nested
-  # (0.6 within 0.7 within 0.8), so the training part of 0.6 is disjoint from
-  # every test set and no decision is fitted to any of them.
+  # Training parts are nested (0.6 < 0.7 < 0.8), so only the 0.6 training part
+  # is disjoint from every test set. Design decisions are made on it.
   ablation_split: "0.6"
+
+# Row-wise cleaning, safe to run before the split. Masks are computed before any
+# change, so rule order does not matter. Every row ended in a transfer, so a zero
+# at any earlier stage is treated as missing.
+cleaning:
+  # Zeros in features with `zero: missing` in features.yaml become NaN.
+  zero_missing_to_nan: true
+
+  # `when` is True for a violating row. to_nan sets `column` to NaN there,
+  # flag only reports. Counts are for the full 5000 rows.
+  rules:
+    - name: no follicles on first scan but follicles later
+      when: num_follicle_first_B_ultrasound == 0 and num_follicle_total > 0
+      action: to_nan
+      column: num_follicle_first_B_ultrasound  # 2637
+    - name: no follicles on first Gn day but follicles later
+      when: num_follicle_first_Gn_day == 0 and num_follicle_total > 0
+      action: to_nan
+      column: num_follicle_first_Gn_day  # 2735
+    # A zero in one ovary is possible (one ovary, one-sided response), in both
+    # at once it is not.
+    - name: no follicles in either ovary despite a transfer (left)
+      when: num_follicle_left == 0 and num_follicle_right == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_follicle_left  # 6
+    - name: no follicles in either ovary despite a transfer (right)
+      when: num_follicle_left == 0 and num_follicle_right == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_follicle_right  # 6
+    - name: Gn_start below the smallest marketed dose
+      when: Gn_start > 0 and Gn_start < 37.5
+      action: to_nan
+      column: Gn_start  # 2
+    - name: stimulation shorter than 5 days despite a transfer
+      when: Gn_days > 0 and Gn_days < 5
+      action: to_nan
+      column: Gn_days  # 52
+    # Separate cluster at 0.5-40.6 (rest starts at 136, median ~2000 pg/mL).
+    # Probably another unit, but ng/mL and nmol/L both fit, so no conversion.
+    - name: E2 on HCG day in another unit
+      when: E2_on_HCG_day > 0 and E2_on_HCG_day < 100
+      action: to_nan
+      column: E2_on_HCG_day  # 17
+    # 25 values are exactly 1.0, probably a below-detection placeholder.
+    - name: E2_basal at or below 1 pg/mL
+      when: E2_basal > 0 and E2_basal <= 1
+      action: flag  # 28
+    - name: ICSI with more 2PN than mature oocytes
+      when: preg_assis_program_ == 'ICSI' and num_fertility_normal > num_embroy_mature
+      action: flag  # 11
+    - name: more cleaved embryos than 2PN
+      when: num_ovum_seg_normal > num_fertility_normal
+      action: flag  # 2
+
+    # Embryological cascade.
+    - name: no follicles on HCG day despite a transfer
+      when: num_follicle_HCG == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_follicle_HCG  # 1397
+    - name: no mature oocytes despite a transfer
+      when: num_embroy_mature == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_embroy_mature  # 71
+    - name: no 2PN embryos despite a transfer
+      when: num_fertility_normal == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_fertility_normal  # 171
+    - name: no cleaved embryos despite a transfer
+      when: num_ovum_seg_normal == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_ovum_seg_normal  # 180
+    - name: no eligible embryos despite a transfer
+      when: num_embryos_eligible == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_embryos_eligible  # 53
+    - name: no good embryos but a good embryo transferred
+      when: num_embryos_good == 0 and type_embryos_trans_ in ['good', 'good_good', 'good_inferior']
+      action: to_nan
+      column: num_embryos_good  # 542
+    - name: zero good-embryo rate but a good embryo transferred
+      when: rate_embryos_good == 0 and type_embryos_trans_ in ['good', 'good_good', 'good_inferior']
+      action: to_nan
+      column: rate_embryos_good  # 533
+
+  # value -> new value; an unmapped value is an error.
+  recode:
+    day_embryo_trans: {2: 0, 3: 1}
+
+  # The transfer type determines the number of embryos, so it is split into a
+  # count per quality. The sum is checked against count_column.
+  transfer_type:
+    column: type_embryos_trans_
+    count_column: num_embryo_trans
+    outputs: [n_good_trans, n_inferior_trans]
+    levels:
+      good: [1, 0]
+      good_good: [2, 0]
+      good_inferior: [1, 1]
+      inferior: [0, 1]
+      inferior_inferior: [0, 2]
+
+pipeline:
+  # log1p before scaling (linear models only). Picked with eda.skewness_table on
+  # the cleaned design rows: |skew| > 1, at least 10 distinct values, and lower
+  # |skew| after log1p. E2_basal is left out because log1p makes it worse.
+  log1p:
+    - AMH
+    - FSH_basal
+    - Gn_days
+    - Gn_start
+    - Gn_total
+    - LH_basal
+    - LH_on_HCG_day
+    - PRL_basal
+    - P_on_HCG_day
+    - T_basal
+    - egg_retrieval_cycle
+    - infertility_years
+    - num_embryos_eligible
+    - num_embryos_good
+    - num_follicle_first_B_ultrasound
+    - num_follicle_first_Gn_day
+    - num_follicle_left
+    - pelvic_fluid
+    - times_trans_cycle
+
+# Feature spec after cleaning. features.yaml describes the raw data (the EDA
+# reads it), so cleaning-related changes are kept here.
+features:
+  # Meaning unknown.
+  exclude: [pre_treat_a, pre_treat_b, post_treat_a, post_treat_b]
+  # Replaced by the transfer_type outputs.
+  drop_after_cleaning: [num_embryo_trans, type_embryos_trans_]
+  kind_overrides:
+    day_embryo_trans: binary  # recoded 2/3 -> 0/1
+  derived:
+    embryological:
+      transfer:
+        # The clinician picks how many embryos to transfer, not their quality:
+        # only available embryos can be transferred. A what-if analysis must
+        # keep n_good_trans <= num_embryos_good and
+        # n_good_trans + n_inferior_trans <= num_embryos_eligible.
+        # The synthetic data does not respect this (356 and 16 rows), so the
+        # constraint is applied to the scenarios, not checked on the data.
+        n_good_trans: {kind: count, zero: valid, note: good-quality embryos transferred, timing: transfer, modifiable: true}
+        n_inferior_trans: {kind: count, zero: valid, note: inferior-quality embryos transferred, timing: transfer, modifiable: true}
+
+# Ablation (notebooks/ablation.ipynb): each variant changes one decision of
+# this file. Rule fixed before the run: switch to a variant only if it is
+# significantly better in ROC-AUC (95% CI of the paired difference above 0,
+# corrected resampled t-test, Nadeau & Bengio 2003).
+ablation:
+  n_splits: 5
+  n_repeats: 5
+  random_state: 20261209
+  variants:
+    - name: follicles_dropped
+      description: drop the two follicle counts with over 50% missing values
+      drop_features: [num_follicle_first_B_ultrasound, num_follicle_first_Gn_day]
+    - name: follicles_indicator_only
+      description: keep only whether the two follicle counts are missing
+      indicator_only: [num_follicle_first_B_ultrasound, num_follicle_first_Gn_day]
+    - name: gn_days_kept
+      description: keep Gn_days of 1-4 instead of setting them to NaN
+      drop_rules: [stimulation shorter than 5 days despite a transfer]
+    - name: collinear_dropped
+      description: drop the near-duplicates of 2PN (cleaved embryos and their rate)
+      drop_features: [num_ovum_seg_normal, rate_ovum_segment]
+      families: [linear]
+    - name: no_log1p
+      description: no log1p before scaling (tree models are invariant to it)
+      log1p: false
+      families: [linear]

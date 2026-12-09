@@ -45,6 +45,13 @@ ZERO_UNKNOWN = "unknown"
 ZERO_MEANINGS = frozenset({ZERO_MISSING, ZERO_VALID})
 """Values allowed for ``zero`` in the YAML; an omitted ``zero`` is unknown."""
 
+PRE_TREATMENT = "pre_treatment"
+STIMULATION = "stimulation"
+LABORATORY = "laboratory"
+TRANSFER = "transfer"
+TIMINGS = (PRE_TREATMENT, STIMULATION, LABORATORY, TRANSFER)
+"""Stages of a cycle at which a feature becomes known, in chronological order."""
+
 
 @dataclass(frozen=True)
 class FeatureSpec:
@@ -58,6 +65,10 @@ class FeatureSpec:
         note: Unit or short description.
         zero: Meaning of an exact zero: missing, valid or unknown.
         bounds: Clinically plausible ``(low, high)`` range, if known.
+        timing: Stage at which the value becomes known (one of ``TIMINGS``),
+            or ``None`` when unknown.
+        modifiable: Whether a clinician can change the value, or ``None``
+            when not stated.
     """
 
     domain: str
@@ -67,6 +78,8 @@ class FeatureSpec:
     note: str = ""
     zero: str = ZERO_UNKNOWN
     bounds: tuple[float, float] | None = None
+    timing: str | None = None
+    modifiable: bool | None = None
 
 
 def _parse_bounds(name: str, values: object) -> tuple[float, float] | None:
@@ -90,8 +103,18 @@ def load_feature_spec(path: Path | str | None = None) -> dict[str, FeatureSpec]:
         ValueError: If a feature has an unknown kind or zero meaning, an
             invalid range, or appears twice.
     """
+    return parse_feature_spec(read_yaml(path or config_dir() / "features.yaml"))
+
+
+def parse_feature_spec(raw: dict) -> dict[str, FeatureSpec]:
+    """Parse a ``domain -> group -> feature`` mapping, as in ``features.yaml``.
+
+    Raises:
+        ValueError: If a feature has an unknown kind or zero meaning, an
+            invalid range, or appears twice.
+    """
     spec: dict[str, FeatureSpec] = {}
-    for domain, groups in read_yaml(path or config_dir() / "features.yaml").items():
+    for domain, groups in raw.items():
         for group, features in groups.items():
             for name, values in features.items():
                 if name in spec:
@@ -105,7 +128,15 @@ def load_feature_spec(path: Path | str | None = None) -> dict[str, FeatureSpec]:
                     note=str(values.get("note", "")),
                     zero=values.get("zero", ZERO_UNKNOWN),
                     bounds=_parse_bounds(name, values.get("range")),
+                    timing=values.get("timing"),
+                    modifiable=values.get("modifiable"),
                 )
+                if feature.timing is not None and feature.timing not in TIMINGS:
+                    raise ValueError(f"{name}: unknown timing {feature.timing!r}")
+                if feature.modifiable is not None and not isinstance(
+                    feature.modifiable, bool
+                ):
+                    raise ValueError(f"{name}: modifiable must be true or false")
                 if feature.kind not in KINDS:
                     raise ValueError(f"{name}: unknown kind {feature.kind!r}")
                 if feature.zero not in ZERO_MEANINGS | {ZERO_UNKNOWN}:
@@ -121,3 +152,29 @@ def default_feature_spec() -> dict[str, FeatureSpec]:
     Reading lazily keeps ``import eda`` working when the file is absent.
     """
     return load_feature_spec()
+
+
+def features_known_before(
+    spec: dict[str, FeatureSpec], timing: str, inclusive: bool = False
+) -> list[str]:
+    """Features whose value is known before the given stage of the cycle.
+
+    A what-if analysis of a decision taken at stage ``timing`` must not hold
+    fixed the features that arise after it: they are the path through which
+    the decision acts on the outcome.
+
+    Args:
+        spec: Feature specification.
+        timing: One of ``TIMINGS``.
+        inclusive: Also return the features of stage ``timing`` itself.
+
+    Raises:
+        ValueError: If ``timing`` is unknown or a feature has no timing.
+    """
+    if timing not in TIMINGS:
+        raise ValueError(f"unknown timing {timing!r}; expected one of {TIMINGS}")
+    missing = sorted(name for name, f in spec.items() if f.timing is None)
+    if missing:
+        raise ValueError(f"features without a timing: {missing}")
+    stop = TIMINGS.index(timing) + int(inclusive)
+    return [name for name, f in spec.items() if TIMINGS.index(f.timing) < stop]
