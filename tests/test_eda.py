@@ -273,7 +273,7 @@ def test_default_rules_are_valid_against_spec_columns():
     assert rules
     df = pd.DataFrame(
         {col: [1] for col, f in FEATURE_SPEC.items() if f.kind != "nominal"}
-        | {"preg_assis_program_": ["ICSI"]}
+        | {"preg_assis_program_": ["ICSI"], "type_embryos_trans_": ["good"]}
     )
     assert len(rule_violations(df, rules)) == len(rules)
 

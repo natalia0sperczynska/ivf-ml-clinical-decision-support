@@ -90,8 +90,18 @@ def load_feature_spec(path: Path | str | None = None) -> dict[str, FeatureSpec]:
         ValueError: If a feature has an unknown kind or zero meaning, an
             invalid range, or appears twice.
     """
+    return parse_feature_spec(read_yaml(path or config_dir() / "features.yaml"))
+
+
+def parse_feature_spec(raw: dict) -> dict[str, FeatureSpec]:
+    """Parse a ``domain -> group -> feature`` mapping, as in ``features.yaml``.
+
+    Raises:
+        ValueError: If a feature has an unknown kind or zero meaning, an
+            invalid range, or appears twice.
+    """
     spec: dict[str, FeatureSpec] = {}
-    for domain, groups in read_yaml(path or config_dir() / "features.yaml").items():
+    for domain, groups in raw.items():
         for group, features in groups.items():
             for name, values in features.items():
                 if name in spec:

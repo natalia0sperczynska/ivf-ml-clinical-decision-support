@@ -33,3 +33,14 @@ consistency_rules:
   ICSI with more 2PN than mature oocytes: preg_assis_program_ == 'ICSI' and num_fertility_normal > num_embroy_mature
   more cleaved embryos than 2PN: num_ovum_seg_normal > num_fertility_normal
   follicle total differs from left + right: num_follicle_total != num_follicle_left + num_follicle_right
+  # Every row ended in a transfer, so no earlier stage can have been zero. The
+  # preprocessing (config/preprocessing.yaml) sets these zeros to NaN.
+  no follicles on HCG day despite a transfer: num_follicle_HCG == 0 and num_embryo_trans > 0
+  no mature oocytes despite a transfer: num_embroy_mature == 0 and num_embryo_trans > 0
+  no 2PN embryos despite a transfer: num_fertility_normal == 0 and num_embryo_trans > 0
+  no cleaved embryos despite a transfer: num_ovum_seg_normal == 0 and num_embryo_trans > 0
+  no eligible embryos despite a transfer: num_embryos_eligible == 0 and num_embryo_trans > 0
+  no good embryos but a good embryo transferred: num_embryos_good == 0 and type_embryos_trans_ in ['good', 'good_good', 'good_inferior']
+  zero good-embryo rate but a good embryo transferred: rate_embryos_good == 0 and type_embryos_trans_ in ['good', 'good_good', 'good_inferior']
+  # The transfer type determines the number of embryos transferred.
+  transfer type disagrees with number of embryos: (num_embryo_trans == 1 and type_embryos_trans_ in ['good_good', 'good_inferior', 'inferior_inferior']) or (num_embryo_trans == 2 and type_embryos_trans_ in ['good', 'inferior'])

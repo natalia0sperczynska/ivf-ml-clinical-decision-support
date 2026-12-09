@@ -11,3 +11,107 @@ split:
   # (0.6 within 0.7 within 0.8), so the training part of 0.6 is disjoint from
   # every test set and no decision is fitted to any of them.
   ablation_split: "0.6"
+
+# Row-wise cleaning. It learns nothing from the data, so it may run on the whole
+# dataset before the split. All rule masks are computed on the data after the
+# dtype cast and before any change, so the order of the rules does not matter.
+# Every row in the dataset ended in an embryo transfer; several rules use that
+# as evidence that an earlier stage cannot have been zero.
+cleaning:
+  # A 0 in every feature with ``zero: missing`` in features.yaml becomes NaN.
+  zero_missing_to_nan: true
+
+  # Each rule is a ``DataFrame.eval`` expression that is True for a violating
+  # row. ``to_nan`` sets ``column`` to NaN in those rows; ``flag`` only reports
+  # them. Every rule appears once, so the report counts no row twice. The
+  # counts in the comments are for the full dataset of 5000 rows.
+  rules:
+    # Ultrasound and stimulation (plan, step 2a).
+    - name: no follicles on first scan but follicles later
+      when: num_follicle_first_B_ultrasound == 0 and num_follicle_total > 0
+      action: to_nan
+      column: num_follicle_first_B_ultrasound  # 2637
+    - name: no follicles on first Gn day but follicles later
+      when: num_follicle_first_Gn_day == 0 and num_follicle_total > 0
+      action: to_nan
+      column: num_follicle_first_Gn_day  # 2735
+    - name: Gn_start below the smallest marketed dose
+      when: Gn_start > 0 and Gn_start < 37.5
+      action: to_nan
+      column: Gn_start  # 2
+    - name: stimulation shorter than 5 days despite a transfer
+      when: Gn_days > 0 and Gn_days < 5
+      action: to_nan
+      column: Gn_days  # 52
+    - name: ICSI with more 2PN than mature oocytes
+      when: preg_assis_program_ == 'ICSI' and num_fertility_normal > num_embroy_mature
+      action: flag  # 11
+    - name: more cleaved embryos than 2PN
+      when: num_ovum_seg_normal > num_fertility_normal
+      action: flag  # 2
+
+    # Embryological cascade (plan, step 2b): a transfer implies follicles,
+    # oocytes and embryos at every earlier stage.
+    - name: no follicles on HCG day despite a transfer
+      when: num_follicle_HCG == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_follicle_HCG  # 1397
+    - name: no mature oocytes despite a transfer
+      when: num_embroy_mature == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_embroy_mature  # 71
+    - name: no 2PN embryos despite a transfer
+      when: num_fertility_normal == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_fertility_normal  # 171
+    - name: no cleaved embryos despite a transfer
+      when: num_ovum_seg_normal == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_ovum_seg_normal  # 180
+    - name: no eligible embryos despite a transfer
+      when: num_embryos_eligible == 0 and num_embryo_trans > 0
+      action: to_nan
+      column: num_embryos_eligible  # 53
+    - name: no good embryos but a good embryo transferred
+      when: num_embryos_good == 0 and type_embryos_trans_ in ['good', 'good_good', 'good_inferior']
+      action: to_nan
+      column: num_embryos_good  # 542
+    - name: zero good-embryo rate but a good embryo transferred
+      when: rate_embryos_good == 0 and type_embryos_trans_ in ['good', 'good_good', 'good_inferior']
+      action: to_nan
+      column: rate_embryos_good  # 533
+
+  # Deterministic recodings (plan, step 2c): value -> new value. A value
+  # without a mapping is an error.
+  recode:
+    day_embryo_trans: {2: 0, 3: 1}
+
+  # The transfer type fully determines the number of embryos transferred, so it
+  # is split into one count per embryo quality. Their sum must equal
+  # ``count_column`` in every row; a mismatch is an error.
+  transfer_type:
+    column: type_embryos_trans_
+    count_column: num_embryo_trans
+    outputs: [n_good_trans, n_inferior_trans]
+    levels:
+      good: [1, 0]
+      good_good: [2, 0]
+      good_inferior: [1, 1]
+      inferior: [0, 1]
+      inferior_inferior: [0, 2]
+
+# Feature specification after cleaning (plan, step 2d). features.yaml describes
+# the raw data and is read by the EDA, so changes made by the cleaning live here.
+features:
+  # Not used as model features until their meaning is known.
+  exclude: [pre_treat_a, pre_treat_b, post_treat_a, post_treat_b]
+  # Removed by the cleaning: replaced by the outputs of ``transfer_type``.
+  drop_after_cleaning: [num_embryo_trans, type_embryos_trans_]
+  kind_overrides:
+    day_embryo_trans: binary  # recoded from 2/3 to 0/1
+  # New columns, in the format of features.yaml.
+  derived:
+    embryological:
+      transfer:
+        n_good_trans: {kind: count, zero: valid, note: good-quality embryos transferred}
+        n_inferior_trans: {kind: count, zero: valid, note: inferior-quality embryos transferred}
