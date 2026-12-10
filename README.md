@@ -7,9 +7,9 @@ be trusted.
 It separates modifiable clinical factors (BMI, stimulation protocol, transfer
 strategy) from non-modifiable ones (age, ovarian reserve) and shows how the
 predicted probability responds to changes in the modifiable ones - as model
-sensitivity, not causal effect.
+sensitivity, not causal effect. 
 
-## Relationship to prior work
+## Relationship to prior work 
 
 This project builds on Wu S, Wang X, Liu Y, et al. (*J Transl Med*
 2025;23:1004) and their repository
