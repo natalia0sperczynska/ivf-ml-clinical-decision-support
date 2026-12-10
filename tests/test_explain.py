@@ -216,3 +216,54 @@ def test_decision_stage_features_excludes_later_stages():
 def test_decision_stage_features_rejects_an_unknown_stage():
     with pytest.raises(ValueError, match="unknown stage"):
         ex.decision_stage_features(_spec(), "not_a_stage")
+
+
+def test_what_if_marks_the_patient_on_a_continuous_feature(model, data):
+    """The sweep passes through the patient's own value.
+
+    The grid is spaced over the observed range, so a real measurement lands
+    between two of its points: marking the patient by exact equality found
+    nothing, and the curve was drawn without ever passing through the patient
+    it described. Every patient must now have exactly one marked point, at
+    their own value.
+    """
+    for position in (0, 1, 7, 23):
+        patient = data.iloc[[position]]
+        curve = ex.what_if(model, patient, "dose", data, _spec())
+        marked = curve[curve["is_current"]]
+        assert len(marked) == 1
+        assert marked["value"].iloc[0] == pytest.approx(
+            float(patient.iloc[0]["dose"])
+        )
+
+
+def test_what_if_marks_the_patient_on_a_nominal_feature(model, data):
+    for position in (0, 3):
+        patient = data.iloc[[position]]
+        curve = ex.what_if(model, patient, "protocol", data, _spec())
+        marked = curve[curve["is_current"]]
+        assert len(marked) == 1
+        assert marked["value"].iloc[0] == patient.iloc[0]["protocol"]
+
+
+def test_what_if_extends_the_axis_for_an_unusual_patient(model, data):
+    """A value outside the 5th–95th percentile widens the sweep.
+
+    Dropping it would draw a curve that silently excludes the patient, which
+    is how a prediction and its explanation come to disagree.
+    """
+    patient = data.iloc[[0]].copy()
+    patient["dose"] = 40.0  # below every observed dose
+    curve = ex.what_if(model, patient, "dose", data, _spec())
+    assert curve["value"].min() == pytest.approx(40.0)
+    assert curve[curve["is_current"]]["value"].iloc[0] == pytest.approx(40.0)
+
+
+def test_what_if_marks_nothing_when_the_value_is_missing(model, data):
+    """A missing value is not a position on the axis, so no marker is drawn
+    rather than one being invented at the median."""
+    patient = data.iloc[[0]].copy()
+    patient["dose"] = np.nan
+    curve = ex.what_if(model, patient, "dose", data, _spec())
+    assert not curve["is_current"].any()
+    assert len(curve) > 0
