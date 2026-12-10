@@ -1,8 +1,8 @@
 """Streamlit interface to the live birth prediction model.
 
-Three panels, matching the three claims of the project: the predicted
-probability with its calibration status, the per-patient attribution that
-explains it, and a what-if view over the modifiable clinical decisions.
+The sidebar holds patient inputs and treatment decisions. The main view
+summarises the calibrated prediction, explains its strongest contributors, and
+lets the user explore modifiable decisions.
 
 Run with::
 
@@ -36,7 +36,7 @@ from ivf.labels import value_label
 
 TREE = "tree"
 # Bumped on each change so the running app can be told apart from an old copy.
-BUILD = "2026-12-10b"
+BUILD = "2026-12-10d"
 MAX_SLIDERS = 6
 
 
@@ -283,10 +283,11 @@ def existing_patient_inputs(prepared, reference, defaults):
     causal reading of something nobody can act on.
     """
     patient = defaults.to_frame().T.astype(reference.dtypes.to_dict())
-    st.sidebar.markdown("**Treatment decisions**")
+    decisions = st.sidebar.container(border=True)
+    decisions.markdown("#### Treatment decisions")
     for name in ex.modifiable_features(prepared.spec, prepared.columns):
         choice = _decision_control(
-            st.sidebar, name, prepared.spec[name], defaults[name], reference
+            decisions, name, prepared.spec[name], defaults[name], reference
         )
         patient = _assign(patient, name, choice, reference)
     return patient
@@ -371,7 +372,7 @@ def new_patient_inputs(prepared, reference):
         )
     entered = sum(1 for n in store if n not in modifiable and store[n] is not None)
 
-    st.sidebar.markdown("**Patient data**")
+    st.sidebar.markdown("### Patient information")
     if st.sidebar.button(
         "Enter patient data" if not entered else f"Edit patient data ({entered} set)"
     ):
@@ -383,12 +384,13 @@ def new_patient_inputs(prepared, reference):
             unsafe_allow_html=True,
         )
 
-    st.sidebar.markdown("**Treatment decisions**")
+    decisions = st.sidebar.container(border=True)
+    decisions.markdown("#### Treatment decisions")
     for name in prepared.columns:
         if name not in modifiable:
             continue
         store[name] = _decision_control(
-            st.sidebar,
+            decisions,
             name,
             prepared.spec[name],
             store.get(name, defaults[name]),
@@ -405,11 +407,12 @@ def new_patient_inputs(prepared, reference):
 def main() -> None:
     st.set_page_config(page_title="IVF outcome predictor", layout="wide")
     st.markdown(theme.CSS, unsafe_allow_html=True)
-    st.sidebar.caption(f"build {BUILD}")
+    st.sidebar.title("Patient setup")
     st.markdown(
         theme.masthead(
             "IVF Outcome Predictor",
-            "live birth after fresh embryo transfer — calibrated, explained",
+            "live birth after fresh embryo transfer — calibrated, explained "
+            f"· build {BUILD}",
         ),
         unsafe_allow_html=True,
     )
@@ -420,15 +423,15 @@ def main() -> None:
     calibrated = saved["calibrated"][TREE]
     reference = prepared.X.iloc[rows.fit]
 
-    st.sidebar.markdown("**Patient**")
+    st.sidebar.markdown("### Data source")
     mode = st.sidebar.radio(
-        "source",
+        "Patient source",
         ("Existing record", "New patient"),
         label_visibility="collapsed",
     )
     if mode == "Existing record":
         position = st.sidebar.number_input(
-            "Patient number",
+            "Test-set patient number",
             0,
             len(rows.test) - 1,
             0,
@@ -443,9 +446,9 @@ def main() -> None:
     probability = float(calibrated.predict_proba(patient)[0, 1])
     uncalibrated = float(model.predict_proba(patient)[0, 1])
 
-    left, right = st.columns([1, 1.9], gap="large")
-
-    with left:
+    st.markdown("### Prediction for this patient")
+    result_column, calibration_column = st.columns([1.15, 2], gap="large")
+    with result_column:
         st.markdown(theme.label("Predicted outcome"), unsafe_allow_html=True)
         st.markdown(
             theme.figure(
@@ -455,6 +458,9 @@ def main() -> None:
             ),
             unsafe_allow_html=True,
         )
+    with calibration_column:
+
+        st.markdown(theme.label("How to interpret this estimate"), unsafe_allow_html=True)
         st.markdown(
             theme.note(
                 "<b>Calibration.</b> Probabilities are Platt-scaled on a "
@@ -470,69 +476,84 @@ def main() -> None:
             unsafe_allow_html=True,
         )
 
-    with right:
-        st.markdown(theme.label("What drives this score"), unsafe_allow_html=True)
-        attribution = _attribution(model, patient)
+    st.divider()
+    st.markdown("### Why did the model give this estimate?")
+    st.caption(
+        "The strongest patient-specific factors behind the uncalibrated score."
+    )
+    attribution = _attribution(model, patient)
+    attribution_column, attribution_note_column = st.columns(2, gap="large")
+    with attribution_column:
         st.pyplot(pl.attribution_plot(attribution, top=8), width="stretch")
+    with attribution_note_column:
+        st.markdown(theme.label("How to read these bars"), unsafe_allow_html=True)
         st.markdown(
             theme.note(
-            f"The contributions decompose the "
-            f"<b>uncalibrated</b> score: {attribution.baseline:.0%} for an "
-            f"average patient, adjusted to {attribution.prediction:.0%}. "
-            "Calibration is applied afterwards and is monotone, so it rescales "
-            "every score without changing the sign or the order of the "
-            "contributions; their sizes refer to the uncalibrated scale."
+                f"The contributions decompose the "
+                f"<b>uncalibrated</b> score: {attribution.baseline:.0%} for an "
+                f"average patient, adjusted to {attribution.prediction:.0%}. "
+                "Calibration is applied afterwards and is monotone, so it "
+                "rescales every score without changing the sign or the order "
+                "of the contributions; their sizes refer to the "
+                "uncalibrated scale."
             ),
             unsafe_allow_html=True,
         )
 
-    st.markdown(theme.label("If a decision were different"), unsafe_allow_html=True)
-    st.markdown(
-        theme.note(
-            "Only the decisions a clinician controls can be varied. Across the "
-            "test set the most influential of them moves the calibrated "
-            "prediction by about 5 percentage points on average, while patient "
-            "characteristics such as age account for considerably more. On "
-            "this data the outcome is largely set before treatment begins."
-        ),
-        unsafe_allow_html=True,
+    st.divider()
+    st.markdown("### Explore treatment decisions")
+    st.caption(
+        "Change one decision at a time. These scenarios show model sensitivity, "
+        "not the causal effect of changing a treatment."
     )
     choices = ex.modifiable_features(prepared.spec, prepared.columns)
+    st.markdown(theme.label("Decision to explore"), unsafe_allow_html=True)
     feature = st.selectbox(
-        "decision to vary", choices, index=0, format_func=feature_label
+        "Decision to explore",
+        choices,
+        index=0,
+        format_func=feature_label,
+        label_visibility="collapsed",
     )
     curve = _what_if(calibrated, patient, feature, reference, prepared.spec)
+    what_if_figure = pl.what_if_plot(curve, feature)
+    ranking = _sensitivity(calibrated, patient, reference, prepared.spec)
+    sensitivity_figure = pl.sensitivity_plot(ranking, top=MAX_SLIDERS)
+    figure_width, figure_height = what_if_figure.get_size_inches()
+    sensitivity_figure.set_size_inches(figure_width, figure_height)
 
-    below_left, below_right = st.columns([1, 1], gap="large")
-    with below_left:
-        st.pyplot(pl.what_if_plot(curve, feature), width="stretch")
+    scenario_left, scenario_right = st.columns(2, gap="large")
+    with scenario_left:
+        st.markdown("##### Selected decision")
+        st.pyplot(what_if_figure, width="stretch")
         st.markdown(
             theme.note(
                 f"How the prediction responds across the observed range of "
-                f"<b>{feature_label(feature).lower()}</b>, with this patient's "
-                "value marked."
+                f"<b>{feature_label(feature).lower()}</b>, with this "
+                "patient's value marked."
             ),
             unsafe_allow_html=True,
         )
-    with below_right:
-        ranking = _sensitivity(calibrated, patient, reference, prepared.spec)
-        st.pyplot(
-            pl.sensitivity_plot(ranking, top=MAX_SLIDERS), width="stretch"
-        )
+    with scenario_right:
+        st.markdown("##### Decisions with the largest range")
+        st.pyplot(sensitivity_figure, width="stretch")
         st.markdown(
             theme.note(
-                "Each bar is the range of predicted probability across that "
-                "decision's values, holding the rest of the patient fixed."
+                "Each bar is the range of predicted probability across "
+                "that decision's values, holding the rest of the patient "
+                "fixed."
             ),
             unsafe_allow_html=True,
         )
 
+    st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+
     st.markdown(
-        theme.aside(
-            f"<b>How to read this.</b> {ex.CAUSAL_DISCLAIMER} The model was "
-            "fitted on synthetic data (synthpop-derived from Wu et al. 2025), "
-            "so the results demonstrate a method and are not a clinical "
-            "finding. Not for use in care."
+        theme.note(
+            f"<b>Important limitation.</b> {ex.CAUSAL_DISCLAIMER} The "
+            "model was fitted on synthetic data (synthpop-derived from "
+            "Wu et al. 2025), so the results demonstrate a method and are "
+            "not a clinical finding. Not for use in care."
         ),
         unsafe_allow_html=True,
     )
