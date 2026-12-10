@@ -89,7 +89,7 @@ CSS = f"""
   /* Soft-ground aside for interpretation and limits. */
   .aside {{
     background: {WASH};
-    border-left: 2px solid {BLUE};
+    border-left: none;
     padding: 12px 14px;
     font-size: 12px;
     color: {MUTED};
@@ -102,6 +102,9 @@ CSS = f"""
   [data-testid="stSidebar"] {{
     background: {WASH};
     border-right: 1px solid {RULE};
+  }}
+  [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{
+    border-radius: 0 !important;
   }}
   [data-testid="stSidebar"] * {{ font-family: {MONO}; font-size: 12px; }}
   /* Streamlit draws its icons as ligatures in a Material font. A blanket
@@ -119,7 +122,15 @@ CSS = f"""
     letter-spacing: normal !important;
     text-transform: none !important;
   }}
-  [data-testid="stSidebar"] .block-container {{ padding-top: 2rem; }}
+  [data-testid="stSidebarUserContent"] {{ margin-top: -1rem !important; }}
+  [data-testid="stSidebar"] h1,
+  [data-testid="stSidebar"] h1 * {{
+    font-size: 24px !important;
+    line-height: 1.2;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0.75rem !important;
+  }}
   /* Control labels: readable, not decorative. Streamlit's default is a pale
      grey that disappears on a light ground. */
   [data-testid="stSidebar"] label,
@@ -133,12 +144,20 @@ CSS = f"""
 
   /* Fields: white with a hairline, never a filled dark block. */
   .stSelectbox div[data-baseweb="select"] > div,
-  .stNumberInput div[data-baseweb="input"],
-  .stNumberInput input {{
+  .stNumberInput [data-testid="stNumberInputContainer"] {{
     background: {PAPER} !important;
     color: {INK} !important;
     border: 1px solid {RULE} !important;
-    border-radius: 2px !important;
+    border-radius: 0 !important;
+    font-family: {MONO};
+    font-size: 12px;
+  }}
+  .stNumberInput input {{
+    background: transparent !important;
+    color: {INK} !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
     font-family: {MONO};
     font-size: 12px;
   }}
