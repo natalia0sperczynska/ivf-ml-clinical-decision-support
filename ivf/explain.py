@@ -161,6 +161,42 @@ def _grid(series: pd.Series, feature: FeatureSpec, n_points: int) -> list:
     return np.linspace(low, high, n_points).tolist()
 
 
+def _grid_through(
+    series: pd.Series, feature: FeatureSpec, n_points: int, current
+) -> list:
+    """The sweep values, guaranteed to include the patient's own value.
+
+    The grid is spaced over the observed range, so a real measurement almost
+    never lands exactly on one of its points: a BMI of 23.4 falls between two
+    of them. Marking the patient's position by exact equality therefore
+    marked nothing for continuous features, and the curve was drawn without
+    ever passing through the patient it described.
+
+    Inserting the value fixes both at once -- the curve is evaluated there,
+    and the marker has a point to sit on. A value outside the 5th-95th
+    percentile range extends the axis rather than being dropped, which is
+    the honest depiction: the patient really is out there, and the sparser
+    data around them is a reason to read the curve cautiously, not a reason
+    to hide where they stand.
+
+    A missing value is not a position on the axis, so it adds no point and
+    the figure is drawn without a marker.
+    """
+    grid = _grid(series, feature, n_points)
+    if current is None or (isinstance(current, float) and np.isnan(current)):
+        return grid
+    if feature.kind == NOMINAL and feature.levels:
+        return grid if current in grid else [*grid, current]
+    values = [float(v) for v in grid]
+    current = float(current)
+    if any(np.isclose(v, current, rtol=0, atol=1e-9) for v in values):
+        # Already on the grid: return it unchanged so the point that matches
+        # is the one the sweep evaluates.
+        return [current if np.isclose(v, current, rtol=0, atol=1e-9) else v
+                for v in values]
+    return sorted([*values, current])
+
+
 def what_if(
     model: Pipeline,
     patient: pd.DataFrame,
@@ -201,7 +237,9 @@ def what_if(
     current = patient.iloc[0][feature]
     dtype = patient[feature].dtype
     rows = []
-    for value in _grid(reference[feature], spec[feature], n_points):
+    for value in _grid_through(
+        reference[feature], spec[feature], n_points, current
+    ):
         altered = patient.copy()
         # Assigning a plain value to a categorical column silently turns it
         # into an object column, which a model fitted on categories rejects.
