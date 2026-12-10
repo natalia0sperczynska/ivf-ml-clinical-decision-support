@@ -1,0 +1,4 @@
+part,n,live_birth_rate
+fit,2250,0.344
+calibration,750,0.344
+test,2000,0.343

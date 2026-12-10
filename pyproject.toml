@@ -17,10 +17,14 @@ dependencies = [
     "openpyxl>=3.1.0",
     "rdata>=1.0",
     "scikit-learn>=1.5",
+    "xgboost>=2.0",
+    "shap>=0.44",
+    "streamlit>=1.40",
+    "joblib>=1.3",
 ]
 
 [tool.setuptools.packages.find]
-include = ["eda*", "preprocessing*", "utilis*"]
+include = ["eda*", "preprocessing*", "utilis*", "ivf*", "app*", "scripts*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -1,0 +1,18 @@
+# Streamlit's own theme. Set here rather than patched in CSS: the base theme
+# decides the colour of widgets Streamlit renders itself (sliders, selects,
+# inputs), and without base = "light" it follows the operating system, which
+# makes the fields dark and the accent red.
+
+[theme]
+base = "light"
+primaryColor = "#2a5c94"              # slider track and handle, focus rings
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f7f8fa"  # sidebar and input grounds
+textColor = "#1a1a1a"
+font = "monospace"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
