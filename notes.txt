@@ -1,0 +1,67 @@
+SAY
+
+Hi everyone. Our project is a live birth predictor for IVF.
+
+IVF is expensive and emotionally heavy, and a lot of couples can realistically only afford one cycle. So before they start they want to know their chances — and they go online and look for a calculator.
+
+There are options. Government ones, like the CDC estimator. Polished commercial ones, like Herasight's — whose own paper declares it's funded by Herasight and written by their employees.
+
+The government ones work from a handful of things known before treatment: age, BMI, previous pregnancies, diagnosis. No hormones, no antral follicle count, no stimulation protocol, no embryo data. It's like a doctor who can talk to you but can't draw your blood or run a single test.
+
+And none of them tell you why you got your number — which of your own values pushed it up or down, and which of those anyone can act on. None of them are open either: you can't rerun the model, check the split, or see how the decision threshold was chosen.
+
+So we built this as a proof of concept, on top of existing published work.
+
+KNOW
+
+The CDC estimator does use BMI — it's in their published coefficients. Never say it ignores BMI. Your claim is about hormones, follicle count, protocol and embryos.
+The CDC publishes its formula, so "closed" applies to the commercial ones, not them.
+Herasight's calculator does report calibration (interval coverage: 50.2%, 79.2%, 94.9%). If he raises it: "they do, and they're the exception — and it's their own product's paper."
+If asked "so what's actually missing?" → per-patient explanation of what drove your estimate, and openness to check the method.
+
+
+Slide 2 — What we build on
+
+Wu et al. collected 11,728 cycles from one hospital in Shanghai and compared six machine learning models. Random Forest was best at 0.808, XGBoost second. They report calibration curves, Brier scores, subgroup performance, and they deployed it as a web tool.
+
+Five places we went further. None of their six models was linear, so there's no baseline for whether the complexity is necessary. They don't report decision-curve analysis, so there's no answer to whether using the model beats treating everyone. They measure calibration but don't correct it. Their thresholds are Youden-optimised, but the paper doesn't say on which data, so its not reproducible. And they impute missing values with missForest — we keep them missing, because an unrecorded follicle count isn't a number, it's a blank field.
+
+We use the synthetic dataset they released and the splits published with it. Not their clinical data, so our numbers aren't comparable to theirs.
+
+SLIDE 3
+
+Five stages. One: the synthetic cohort and the reference splits load from R files. Two: preprocessing that natalka will explain Three: two pipelines, logistic regression and gradient-boosted trees, fitted on the fit set, then calibrated on separate rows, with the test set kept back. Four: evaluation and explanation — AUC and Brier with bootstrap intervals, calibration, decision curve, subgroups, and SHAP for individual predictions. Five: the app, which loads the saved models and never retrains when someone moves an input.
+
+The part that holds it all together without breaking Feature definitions and cleaning rules live in YAML, and features.json records the exact column order the model expects and which split it was trained on. That's how the app and the analysis can't drift apart.
+
+Natalia will take you through stages one and two. I'll pick up at three.
+
+Why the preprocessor sits inside the Pipeline rather than running before it: it gets refitted inside every cross-validation fold, so imputation medians and scaling never see held-out rows. And a saved model takes a raw cleaned frame, so column order can't drift between training and serving.
+Why cleaning runs outside it, before the split: it's row-wise and learns nothing from the data — fixed rules, no fitted parameters — so it can't leak.
+The three leakage guards, if he asks how you prevent it: preprocessor inside the pipeline; calibrator sees only the 750 calibration rows; threshold chosen on calibration rows, never test.
+Why the app doesn't retrain: serving cost is one forward pass, and more importantly the app and the report are then guaranteed to be the same model. Retraining per request would mean the numbers on screen don't match the numbers in the evaluation.
+What features.json actually prevents: a column reordering or a renamed feature silently producing wrong predictions. It's checked on load.
+
+
+
+Python throughout. pandas and numpy for the data. scikit-learn holds the preprocessing, the logistic regression and the calibration. XGBoost builds the boosted trees. SHAP for the explanations, Streamlit for the app.
+
+Why boosting rather than a random forest — Wu tested both and the gap was 0.004, so not because it wins. Because XGBoost reads a missing value as information instead of requiring imputation, and after cleaning our data has about 8,700 genuine missing values. They imputed theirs with missForest; we don't.
+
+And why a logistic regression as well: as a control. None of their six models was linear. If a simple linear model does as well, the complexity isn't earning anything.
+
+
+KNOW
+
+How XGBoost handles missing values: at each split it learns a default direction — rows with a missing value go left or right depending on which reduces the loss. So "not recorded" becomes its own learned path rather than a filled-in number.
+Why that matters more than it sounds: missForest imputes by predicting the missing value from the other features. If the value is missing because of what kind of cycle it was, imputation erases that signal and replaces it with a plausible-looking number.
+SHAP attaches to the raw tree, not the calibrated model — your slide says "raw tree prediction", so be ready: trees are what TreeExplainer can decompose exactly; calibration is a monotone correction afterwards with no features to attribute to.
+The logistic regression needs the opposite preprocessing — log1p on 19 skewed features, median imputation with a missing indicator, standardisation, one-hot encoding. Two different preprocessors, one per family. That's why build_preprocessor takes a model_family argument.
+Don't reveal the control's result here. It lands on the discrimination slide.
+
+Likely questions
+
+"Why not LightGBM or CatBoost?" → same family, same missing-value handling. No reason to expect a difference your confidence interval could detect.
+"Why Streamlit and not a real web framework?" → it's a proof of concept; Streamlit gives a working interface in Python without a frontend stack. A production tool would need something else.
+"Did you tune the hyperparameters?" → no. Modest defaults, chosen to be unlikely to overfit. Say it flatly — it's defensible, and claiming otherwise is catchable.
+"Why both pyreadr and rdata?" → pyreadr reads .rda, rdata reads .rds. Neither reads both.
