@@ -18,22 +18,34 @@ from matplotlib.figure import Figure
 
 from ivf.labels import label, value_label
 
-# Soft fills with a darker outline of the same hue, on white. The palette is
-# shared with the interface theme so figures and page read as one design.
-BLUE, BLUE_EDGE = "#6f9fd8", "#3d6fa8"
-ORANGE, ORANGE_EDGE = "#f0a868", "#c2763a"
-GREEN, GREEN_EDGE = "#7fb894", "#4a8a63"
-PURPLE, PURPLE_EDGE = "#9d8ec9", "#6b5ba3"
-REFERENCE = "#9a9a9a"
-INK = "#1a1a1a"
-MUTED = "#6b6b6b"
+# Soft fills with a darker outline of the same hue. The palette is shared with
+# the interface theme and the presentation, so the figures, the page and the
+# slides read as one design rather than three.
+#
+# The ground is transparent rather than white: a white panel floating on a
+# tinted slide reads as a screenshot pasted in from somewhere else. Drawn
+# transparent, the figure sits on whatever it is placed on.
+#
+# The two main hues are a rose and an amber. They differ in lightness as well
+# as hue, so they survive a greyscale print and a projector.
+BLUE, BLUE_EDGE = "#d98b99", "#b4576a"
+ORANGE, ORANGE_EDGE = "#f0c99b", "#c2763a"
+GREEN, GREEN_EDGE = "#a8c3ad", "#6f8f78"
+PURPLE, PURPLE_EDGE = "#c3a3c6", "#8a5f8f"
+ROSE, ROSE_EDGE = BLUE, BLUE_EDGE
+AMBER, AMBER_EDGE = ORANGE, ORANGE_EDGE
+REFERENCE = "#a9999b"
+INK = "#2a2125"
+MUTED = "#7a6b6e"
 
 MONO = ["IBM Plex Mono", "DejaVu Sans Mono", "monospace"]
 
 STYLE: dict[str, object] = {
-    "figure.facecolor": "#ffffff",
-    "axes.facecolor": "#ffffff",
-    "axes.edgecolor": "#e2e2e2",
+    "figure.facecolor": "none",
+    "axes.facecolor": "none",
+    "savefig.facecolor": "none",
+    "savefig.transparent": True,
+    "axes.edgecolor": "#d9c6c2",
     "axes.labelcolor": MUTED,
     "axes.labelsize": 10,
     "axes.labelpad": 8,
@@ -41,7 +53,7 @@ STYLE: dict[str, object] = {
     "axes.spines.right": False,
     "axes.grid": True,
     "axes.axisbelow": True,
-    "grid.color": "#f0f0f0",
+    "grid.color": "#efe0dc",
     "grid.linewidth": 1.0,
     "xtick.color": MUTED,
     "ytick.color": MUTED,
@@ -304,4 +316,8 @@ def save_all(figures: dict[str, Figure], out_dir: str = "figures", dpi: int = 20
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     for name, fig in figures.items():
-        fig.savefig(out / f"{name}.png", dpi=dpi, bbox_inches="tight")
+        # transparent=True so the figure takes the colour of whatever it is
+        # placed on: the white page of the app, or a tinted slide.
+        fig.savefig(
+            out / f"{name}.png", dpi=dpi, bbox_inches="tight", transparent=True
+        )

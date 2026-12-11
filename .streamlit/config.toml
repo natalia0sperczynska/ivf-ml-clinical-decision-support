@@ -5,10 +5,10 @@
 
 [theme]
 base = "light"
-primaryColor = "#2a5c94"              # slider track and handle, focus rings
+primaryColor = "#9e2a3c"              # slider track and handle, focus rings
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f7f8fa"  # sidebar and input grounds
-textColor = "#1a1a1a"
+secondaryBackgroundColor = "#fdf1ed"  # sidebar and input grounds
+textColor = "#2a2125"
 font = "monospace"
 
 [server]

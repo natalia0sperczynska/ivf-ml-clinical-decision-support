@@ -5,23 +5,31 @@ family for labels and headings, thin rules instead of boxes, and soft fills
 with a darker outline of the same hue. The intent is a page that reads as a
 clinical report rather than a dashboard, and that survives a projector.
 
-The palette is shared with :mod:`ivf.plots`, so the figures and the page
-around them are one piece of design.
+The hues come from the project's own presentation: a deep rose for anything
+the model asserts, a pale rose for grounds and rules. The ground stays white
+rather than tinted, because a tinted page reads as marketing and this one has
+to read as a report.
 """
 
 from __future__ import annotations
 
-# Ground and ink.
+# Ground and ink. The ink is a warm near-black rather than a neutral one, so
+# it sits with the rose rather than against it.
 PAPER = "#ffffff"
-INK = "#1a1a1a"
-MUTED = "#6b6b6b"
-RULE = "#e2e2e2"
-WASH = "#f7f8fa"
+INK = "#2a2125"
+MUTED = "#7a6b6e"
+RULE = "#ecdcd9"
+WASH = "#fdf1ed"
 
-# Two hues: one for what continues, one for what is lost.
-BLUE = "#6f9fd8"
-BLUE_EDGE = "#3d6fa8"
-BLUE_DEEP = "#2a5c94"
+# One hue, at two strengths: the deep rose carries anything the model asserts,
+# the pale one fills. A second hue would compete with the figures.
+ROSE = "#d4919c"
+ROSE_EDGE = "#b4576a"
+ROSE_DEEP = "#9e2a3c"
+
+# The figures keep their own palette (:mod:`ivf.plots`); these names are the
+# page's, and are aliased so nothing importing the old ones breaks.
+BLUE, BLUE_EDGE, BLUE_DEEP = ROSE, ROSE_EDGE, ROSE_DEEP
 ORANGE = "#f0a868"
 ORANGE_EDGE = "#c2763a"
 GREEN = "#7fb894"
@@ -59,7 +67,7 @@ CSS = f"""
   .masthead {{
     display: flex; align-items: baseline; gap: 14px;
     padding-bottom: 10px; margin-bottom: 26px;
-    border-bottom: 1px solid {RULE};
+    border-bottom: 2px solid {ROSE_DEEP};
   }}
   .masthead .name {{ font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }}
   .masthead .tag {{ font-size: 12px; color: {MUTED}; }}
@@ -74,7 +82,7 @@ CSS = f"""
   .figure {{ padding: 4px 0 10px 0; }}
   .figure .value {{
     font-size: 54px; font-weight: 600; line-height: 1.05;
-    letter-spacing: -0.03em; color: {BLUE_DEEP};
+    letter-spacing: -0.03em; color: {ROSE_DEEP};
   }}
   .figure .unit {{ font-size: 13px; color: {MUTED}; margin-top: 2px; }}
   .figure .range {{
@@ -174,18 +182,18 @@ CSS = f"""
 
   /* Sliders: Streamlit's accent is red by default. */
   .stSlider [data-baseweb="slider"] [role="slider"] {{
-    background: {BLUE_DEEP} !important;
-    border-color: {BLUE_DEEP} !important;
+    background: {ROSE_DEEP} !important;
+    border-color: {ROSE_DEEP} !important;
     box-shadow: none !important;
   }}
   .stSlider [data-baseweb="slider"] div[data-testid="stSliderTickBar"] {{
     background: {RULE} !important;
   }}
   .stSlider [data-baseweb="slider"] > div > div > div {{
-    background: {BLUE} !important;
+    background: {ROSE} !important;
   }}
   .stSlider [data-testid="stThumbValue"] {{
-    color: {BLUE_DEEP} !important; font-size: 11px !important;
+    color: {ROSE_DEEP} !important; font-size: 11px !important;
   }}
 
   .stButton > button {{
